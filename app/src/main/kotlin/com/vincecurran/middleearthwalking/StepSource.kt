@@ -1,0 +1,46 @@
+package com.vincecurran.middleearthwalking
+
+import android.content.Context
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import java.time.Instant
+
+/** Reads step totals from Health Connect, which merges the phone's own count with any watch or fitness app. */
+class StepSource(private val context: Context) {
+    val available: Boolean
+        get() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
+
+    private val client by lazy { HealthConnectClient.getOrCreate(context) }
+
+    suspend fun hasPermission(): Boolean =
+        client.permissionController.getGrantedPermissions().containsAll(PERMISSIONS)
+
+    /** Whether this phone's Health Connect lets an app read steps while it is closed. */
+    val backgroundPossible: Boolean
+        get() = client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) ==
+            HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+
+    suspend fun canReadInBackground(): Boolean =
+        backgroundPossible && client.permissionController.getGrantedPermissions().containsAll(BACKGROUND_PERMISSIONS)
+
+    suspend fun stepsSince(start: Instant): Long {
+        val now = Instant.now()
+        if (!start.isBefore(now)) return 0
+        val response = client.aggregate(
+            AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, now),
+            ),
+        )
+        return response[StepsRecord.COUNT_TOTAL] ?: 0
+    }
+
+    companion object {
+        val PERMISSIONS = setOf(HealthPermission.getReadPermission(StepsRecord::class))
+        val BACKGROUND_PERMISSIONS = PERMISSIONS + HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+    }
+}
