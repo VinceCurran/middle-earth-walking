@@ -65,7 +65,7 @@ The home screen widget shows today's miles, the last stop you reached and how fa
 
 ## Fellowships
 
-The Fellowship tab lets friends walk together. One person starts a fellowship and sends its code, and the others join with it. Everyone sees each member's place on the road and on the map, and how many miles ahead or behind they are. There are no accounts to make.
+The Fellowship tab lets friends walk together. One person starts a fellowship and sends its code, and the others join with it. Everyone sees each member's place on the road, and how many miles ahead or behind they are, on the Fellowship and Journey tabs. Friends are purple on the map, and first in the list below it. There are no accounts to make.
 
 - **What is shared:** the name you choose, your route, how far you have walked and how many days you have been walking. Step counts and dates stay on the phone. Leaving deletes what you shared.
 - **When it updates:** each time a member opens the app. It doesn't update in the background.

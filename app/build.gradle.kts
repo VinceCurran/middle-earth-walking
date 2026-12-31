@@ -13,8 +13,8 @@ android {
         applicationId = "com.vincecurran.middleearthwalking"
         minSdk = 28
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.10.2"
+        versionCode = 15
+        versionName = "0.11.0"
 
         // The Firebase project that fellowships use. Without this file, the app is built without them.
         val firebase = Properties().apply {

@@ -100,7 +100,7 @@ private fun ProblemNote(problem: Problem) {
 /** The player among the others, from the furthest along. */
 private fun everyone(membership: Membership, me: UiState.Walking, others: List<Walker>): List<Walker> {
     val player = Walker(PLAYER, membership.me, me.settings.route.id, me.progress.km, me.daysWalking, Instant.now())
-    return (others + player).sortedByDescending { it.progress.kmFromBagEnd }
+    return (others + player).sortedByDescending { it.kmFromBagEnd }
 }
 
 private const val PLAYER = "player"
@@ -111,6 +111,15 @@ val Walker.progress: Progress get() = Progress(Routes.byId(routeId), km)
 val Walker.setOut: LocalDate get() = updatedAt.atZone(ZoneId.systemDefault()).toLocalDate().minusDays(day.toLong())
 
 private val Progress.kmFromBagEnd: Double get() = route.kmFromBagEnd + km
+
+/** How far they are along their own road from Bag End. */
+val Walker.kmFromBagEnd: Double get() = progress.kmFromBagEnd
+
+/** How far ahead of [me] they are along their own road from Bag End. Negative if they are behind. */
+fun Walker.kmAheadOf(me: Progress): Double = kmFromBagEnd - me.kmFromBagEnd
+
+/** Where a friend is, and how old that news is, since it only changes when they open the app. */
+fun news(friend: Walker): String = "${place(friend.progress)}, updated ${ago(friend)}"
 
 @Composable
 private fun SetOutTogether(
@@ -197,7 +206,7 @@ private fun WalkerRow(walker: Walker, me: Progress, units: Units) {
                 )
             }
         }
-        if (!isPlayer) Text(gap(progress.kmFromBagEnd - me.kmFromBagEnd, units), fontWeight = FontWeight.Medium)
+        if (!isPlayer) Text(gap(walker.kmAheadOf(me), units), fontWeight = FontWeight.Medium)
     }
 }
 

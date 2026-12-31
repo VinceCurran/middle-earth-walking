@@ -95,7 +95,7 @@ internal fun stepsText(settings: Settings, steps: Long, today: Long, zone: ZoneI
     return "%,d steps today, $since".format(today)
 }
 
-/** [fellowship] draws the group's tab, and is null in a build without groups. [friends] go on the map. */
+/** [fellowship] draws the group's tab, and is null in a build without groups. [friends] go on the Journey tab and the map. */
 @Composable
 fun JourneyScreen(
     state: UiState,
@@ -138,7 +138,7 @@ fun JourneyScreen(
                 if (tab != Tab.SETTINGS && tab != Tab.ABOUT) RoutePicker(state.settings.route, onChooseRoute)
                 Box(Modifier.weight(1f)) {
                     when (tab) {
-                        Tab.JOURNEY -> Journey(state)
+                        Tab.JOURNEY -> Journey(state, friends)
                         Tab.MAP -> JourneyMap(
                             state.progress,
                             state.companions,
@@ -187,7 +187,7 @@ private fun Message(insets: PaddingValues, text: String, action: String, onActio
 }
 
 @Composable
-private fun Journey(state: UiState.Walking) {
+private fun Journey(state: UiState.Walking, friends: List<Walker>) {
     val progress = state.progress
     val route = progress.route
     // The stretch being walked starts open. Opening or closing others lasts until the walker reaches the next place.
@@ -198,6 +198,7 @@ private fun Journey(state: UiState.Walking) {
     ) {
         item { ProgressCard(state) }
         if (!state.counting) item { NoStepsCard(inOwnerProfile(LocalContext.current)) }
+        if (friends.isNotEmpty()) item { Friends(friends, state) }
         item { Fellowship(state) }
         item { GandalfAndRiders(state) }
         stretches(route).forEach { (place, stops) ->
@@ -259,6 +260,17 @@ private fun ProgressCard(state: UiState.Walking) {
                 val day = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
                 Text("Set out on $day", style = MaterialTheme.typography.bodySmall)
             }
+        }
+    }
+}
+
+/** The people in the walker's own group, from the furthest along. */
+@Composable
+private fun Friends(friends: List<Walker>, state: UiState.Walking) {
+    Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Your friends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        friends.sortedByDescending { it.kmFromBagEnd }.forEach {
+            PersonRow(it.name, news(it), gap(it.kmAheadOf(state.progress), state.settings.units))
         }
     }
 }

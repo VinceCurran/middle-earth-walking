@@ -168,7 +168,7 @@ fun JourneyMap(
                 }
             }
             Surface { MapCredit() }
-            WhoIsWhere(companions, characters, listHeight) {
+            WhoIsWhere(friends, companions, characters, listHeight) {
                 center = it
                 zoom = max(zoom ?: 0f, CLOSE_UP)
             }
@@ -216,6 +216,7 @@ private fun MapCredit() {
 /** Says what everyone is doing, since a mark on the map can't. Tapping someone calls [onFind] with their place. */
 @Composable
 private fun WhoIsWhere(
+    friends: List<Walker>,
     companions: List<Companion>,
     characters: List<Character>,
     maxHeight: Dp,
@@ -231,6 +232,7 @@ private fun WhoIsWhere(
             }
             LazyColumn(Modifier.heightIn(max = maxHeight)) {
                 val (main, others) = characters.partition { it.side == Side.GANDALF || it.side == Side.RIDER }
+                items(friends.sortedByDescending { it.kmFromBagEnd }, key = { it.id }) { PersonRow(it.name, news(it)) { onFind(it.progress.point) } }
                 items(main) { PersonRow(it.name, it.note) { onFind(it.point) } }
                 if (open) {
                     items(abroad) { member ->
@@ -368,7 +370,8 @@ private fun DrawScope.drawPeopleAndNames(
     write("You", you, 11.dp.toPx(), TextStyle(You, 14.sp, FontWeight.Bold), must = true)
     // The list below the map names everyone, so the others may go unnamed here when it is crowded.
     val (extras, leads) = groups.partition { it.color == Other || it.color == Foe }
-    leads.forEach { (at, names, color) ->
+    // Friends choose their spots first, because theirs are the names the player looks for.
+    leads.sortedBy { it.color != Friend }.forEach { (at, names, color) ->
         write(names.joinToString(", "), at, 10.dp.toPx(), TextStyle(color, 12.sp, FontWeight.Bold), must = true)
     }
     // Someone standing under the player is hidden, so their name would seem to belong to somewhere else.
