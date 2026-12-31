@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The widget can't use the Compose theme, so these repeat its primary container colours. -->
+<resources>
+    <color name="widget_background">#CFE3D2</color>
+    <color name="widget_text">#10261A</color>
+    <color name="widget_track">#5B7A64</color>
+</resources>

@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +79,7 @@ enum class Tab(val title: String, @DrawableRes val icon: Int) {
     MAP("Map", R.drawable.ic_map),
     STORY("Story", R.drawable.ic_story),
     FELLOWSHIP("Fellowship", R.drawable.ic_fellowship),
+    ABOUT("About", R.drawable.ic_about),
 }
 
 internal fun miles(km: Double) = "%,.1f".format(km / KM_PER_MILE)
@@ -93,6 +94,9 @@ fun JourneyScreen(
     onStepsPerMile: (Int) -> Unit,
     onRestart: () -> Unit,
     onAlerts: (Boolean) -> Unit = {},
+    onAllowWidget: () -> Unit = {},
+    onSaveBackup: () -> Unit = {},
+    onOpenBackup: () -> Unit = {},
     onEnterProgress: (setOut: LocalDate, km: Double) -> Unit = { _, _ -> },
     friends: List<Walker> = emptyList(),
     fellowship: (@Composable (UiState.Walking) -> Unit)? = null,
@@ -118,10 +122,12 @@ fun JourneyScreen(
             )
             UiState.ReadFailed -> Message(insets, "Your steps couldn't be read just now.", "Try again", onRetry)
             is UiState.Walking -> Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
-                RoutePicker(state.settings.route, onChooseRoute)
+                if (tab != Tab.ABOUT) RoutePicker(state.settings.route, onChooseRoute)
                 Box(Modifier.weight(1f)) {
                     when (tab) {
-                        Tab.JOURNEY -> Journey(state, onStepsPerMile, onRestart, onAlerts, onEnterProgress)
+                        Tab.JOURNEY -> Journey(
+                            state, onStepsPerMile, onRestart, onAlerts, onAllowWidget, onSaveBackup, onOpenBackup, onEnterProgress,
+                        )
                         Tab.MAP -> JourneyMap(
                             state.progress,
                             state.companions,
@@ -130,6 +136,7 @@ fun JourneyScreen(
                         )
                         Tab.STORY -> StoryScreen(storyDay(state.settings.route, state.daysWalking))
                         Tab.FELLOWSHIP -> fellowship?.invoke(state)
+                        Tab.ABOUT -> AboutScreen(showFellowship = fellowship != null)
                     }
                 }
             }
@@ -169,6 +176,9 @@ private fun Journey(
     onStepsPerMile: (Int) -> Unit,
     onRestart: () -> Unit,
     onAlerts: (Boolean) -> Unit,
+    onAllowWidget: () -> Unit,
+    onSaveBackup: () -> Unit,
+    onOpenBackup: () -> Unit,
     onEnterProgress: (LocalDate, Double) -> Unit,
 ) {
     val progress = state.progress
@@ -180,10 +190,13 @@ private fun Journey(
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
         item { ProgressCard(state) }
+        if (!state.counting) item { NoStepsCard(inOwnerProfile(LocalContext.current)) }
         // Someone who has just moved to a new phone needs this straight away. Later it is only at the bottom.
         if (state.daysWalking == 0 && state.settings.headStart == null) {
             item { EnterProgress("Already on your way? Enter your progress", state, onEnterProgress) }
+            item { TextButton(onOpenBackup) { Text("Restore a backup") } }
         }
+        if (state.widgetBlocked) item { WidgetAccess(onAllowWidget) }
         item { AlertSwitch(state.alerts, onAlerts) }
         item { Fellowship(state) }
         item { GandalfAndRiders(state) }
@@ -196,6 +209,7 @@ private fun Journey(
         }
         item { Stride(state.settings.stepsPerMile, onStepsPerMile) }
         item { EnterProgress("Enter your progress by hand", state, onEnterProgress) }
+        item { BackupButtons(onSaveBackup, onOpenBackup) }
         item { Restart(onRestart) }
     }
 }
@@ -243,7 +257,8 @@ private fun ProgressCard(state: UiState.Walking) {
                 Text("${miles(progress.kmToNext)} miles to ${it.name}, the next main place")
             }
             Text("${miles(progress.km)} of ${miles(progress.route.totalKm)} miles walked")
-            val since = if (state.settings.headStart == null) "in all" else "since you entered your progress"
+            val since = state.settings.headStart?.let { "since " + mediumDate(it.enteredAt.atZone(ZoneId.systemDefault()).toLocalDate()) }
+                ?: "in all"
             Text("%,d steps today, %,d $since".format(state.stepsToday, state.steps))
             state.settings.startedAt?.let {
                 val day = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
@@ -439,22 +454,49 @@ private fun Stride(stepsPerMile: Int, onChange: (Int) -> Unit) {
     }
 }
 
+/** Without this access the widget only changes when the app is opened. */
+@Composable
+private fun WidgetAccess(onAllow: () -> Unit) {
+    Column(Modifier.padding(bottom = 20.dp)) {
+        Text("Keep the widget up to date", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Let the app read your steps while it is closed, about every half hour. If nothing happens when you tap " +
+                "the button, allow it in Health Connect's settings.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onAllow) { Text("Allow") }
+    }
+}
+
+@Composable
+private fun BackupButtons(onSave: () -> Unit, onOpen: () -> Unit) {
+    Column(Modifier.padding(vertical = 8.dp)) {
+        Text("Backup", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Saves your route, miles, start date and stride to a file. Keep a copy somewhere other than this phone. " +
+                "A fellowship isn't included: join it again with its code.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row {
+            TextButton(onSave) { Text("Save a backup") }
+            TextButton(onOpen) { Text("Restore a backup") }
+        }
+    }
+}
+
 @Composable
 private fun Restart(onRestart: () -> Unit) {
-    var confirming by remember { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf(false) }
     TextButton({ confirming = true }) { Text("Start again from the beginning") }
     if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text("Start again?") },
-            text = { Text("Your journey goes back to the first mile, counting from now. Your steps stay in Health Connect.") },
-            confirmButton = {
-                TextButton({
-                    confirming = false
-                    onRestart()
-                }) { Text("Start again") }
+        StartAgainDialog(
+            onStartAgain = {
+                confirming = false
+                onRestart()
             },
-            dismissButton = { TextButton({ confirming = false }) { Text("Keep walking") } },
+            onDismiss = { confirming = false },
         )
     }
 }

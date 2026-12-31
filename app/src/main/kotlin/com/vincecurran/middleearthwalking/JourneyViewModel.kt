@@ -1,7 +1,9 @@
 package com.vincecurran.middleearthwalking
 
 import android.app.Application
+import android.net.Uri
 import android.util.Log
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vincecurran.middleearthwalking.journey.Companion
@@ -9,6 +11,7 @@ import com.vincecurran.middleearthwalking.journey.Progress
 import com.vincecurran.middleearthwalking.journey.Route
 import com.vincecurran.middleearthwalking.journey.compare
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +19,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -46,6 +52,10 @@ sealed interface UiState {
         val daysWalking: Int,
         val companions: List<Companion>,
         val alerts: Alerts = Alerts.OFF,
+        /** False if Health Connect has no steps at all for the last day, which suggests that nothing is counting them. */
+        val counting: Boolean = true,
+        /** Whether there is a widget that can't read steps while the app is closed, though this phone would allow it. */
+        val widgetBlocked: Boolean = false,
     ) : UiState
 }
 
@@ -55,7 +65,14 @@ private sealed interface Reading {
     data object NoPermission : Reading
     data object Failed : Reading
     /** [sinceStart] was counted from [from]. */
-    data class Steps(val from: Instant, val sinceStart: Long, val today: Long, val alerts: Alerts) : Reading
+    data class Steps(
+        val from: Instant,
+        val sinceStart: Long,
+        val today: Long,
+        val alerts: Alerts,
+        val counting: Boolean,
+        val widgetBlocked: Boolean,
+    ) : Reading
 }
 
 class JourneyViewModel(app: Application) : AndroidViewModel(app) {
@@ -81,7 +98,7 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
         val zone = ZoneId.systemDefault()
         val setOut = s.startedAt?.atZone(zone)?.toLocalDate() ?: LocalDate.now(zone)
         val days = ChronoUnit.DAYS.between(setOut, LocalDate.now(zone)).toInt().coerceAtLeast(0)
-        return UiState.Walking(s, progress, steps, r.today, days, compare(progress, days), r.alerts)
+        return UiState.Walking(s, progress, steps, r.today, days, compare(progress, days), r.alerts, r.counting, r.widgetBlocked)
     }
 
     fun refresh() {
@@ -101,15 +118,23 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun read(): Reading {
         if (!steps.available) return Reading.Unavailable
         if (!steps.hasPermission()) return Reading.NoPermission
-        val midnight = startOfToday()
         // The journey starts on the day the walker first grants access.
-        val from = settings.settings.first().countFrom ?: midnight.also { settings.setStart(it) }
-        val sinceStart = steps.stepsSince(from)
+        val from = settings.settings.first().countFrom ?: startOfToday().also { settings.setStart(it) }
+        val latest = steps.latest(from)
+        settings.setLatest(latest)
+        JourneyWidget.draw(getApplication())
         // The app now shows these stops, so there is no need to announce them later.
         val now = settings.settings.first()
-        if (now.countFrom == from) settings.setSeen(now, now.progress(sinceStart).km)
+        if (now.countFrom == from) settings.setSeen(now, now.progress(latest.steps).km)
         stopAlerts.clear()
-        return Reading.Steps(from, sinceStart, steps.stepsSince(midnight), checkAlerts(now.alerts))
+        return Reading.Steps(
+            from,
+            latest.steps,
+            latest.stepsToday,
+            checkAlerts(now.alerts),
+            counting = latest.stepsToday > 0 || steps.stepsSince(latest.at.minus(1, ChronoUnit.DAYS), latest.at) > 0,
+            widgetBlocked = JourneyWidget.placed(getApplication()) && steps.backgroundPossible && !steps.canReadInBackground(),
+        )
     }
 
     /** Starts or stops the background checks to match what the walker wants and has allowed. */
@@ -163,5 +188,67 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** The backup the walker picked, until they say whether to restore it. */
+    val offered = MutableStateFlow<Backup?>(null)
+
+    /** Writes the journey to [file], with a fresh reading so that no steps are lost between the two. */
+    fun saveBackup(file: Uri) = withFile("Couldn't save the backup. Try again.") {
+        val now = settings.settings.first()
+        val latest = steps.latest(now.countFrom ?: return@withFile null)
+        val backup = Backup(now.route, now.startedAt ?: latest.from, now.progress(latest.steps).km, now.stepsPerMile, latest.at)
+        withContext(Dispatchers.IO) {
+            // "wt" also clears what was in a file that is being replaced.
+            val out = files.openOutputStream(file, "wt") ?: throw IOException("No file to write to")
+            out.use { it.write(backup.write().toByteArray()) }
+        }
+        "Backup saved"
+    }
+
+    fun openBackup(file: Uri) = withFile("Couldn't open that file. Try again.") {
+        val bytes = withContext(Dispatchers.IO) {
+            val input = files.openInputStream(file) ?: throw IOException("No file to read")
+            input.buffered().use { it.readAtMost(Backup.MAX_BYTES) }
+        }
+        offered.value = Backup.read(String(bytes), Instant.now())
+        if (offered.value == null) "That file isn't a backup this app can use" else null
+    }
+
+    fun restore(backup: Backup) {
+        offered.value = null
+        viewModelScope.launch {
+            settings.restore(backup)
+            refresh()
+        }
+    }
+
+    private val files get() = getApplication<Application>().contentResolver
+
+    /** Runs [work], then shows what it returns, or [failed] if it couldn't be done. */
+    private fun withFile(failed: String, work: suspend () -> String?) {
+        viewModelScope.launch {
+            val message = try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("JourneyViewModel", failed, e)
+                failed
+            }
+            message?.let { Toast.makeText(getApplication(), it, Toast.LENGTH_LONG).show() }
+        }
+    }
+
     private fun startOfToday(): Instant = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+}
+
+/** Reads the whole stream, unless it is longer than [limit]. */
+private fun InputStream.readAtMost(limit: Int): ByteArray {
+    val buffer = ByteArray(limit + 1)
+    var size = 0
+    while (size <= limit) {
+        val read = read(buffer, size, buffer.size - size)
+        if (read < 0) return buffer.copyOf(size)
+        size += read
+    }
+    throw IOException("Too long to be a backup")
 }

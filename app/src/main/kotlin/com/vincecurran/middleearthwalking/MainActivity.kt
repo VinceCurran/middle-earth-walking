@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<JourneyViewModel>()
@@ -38,6 +39,17 @@ class MainActivity : ComponentActivity() {
                 val askForNotifications = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission(),
                 ) { askForBackground.launch(StepSource.BACKGROUND_PERMISSIONS) }
+                val askForWidget = rememberLauncherForActivityResult(
+                    PermissionController.createRequestPermissionResultContract(),
+                ) { model.refresh() }
+                val saveBackup = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/json"),
+                ) { file -> file?.let(model::saveBackup) }
+                val openBackup = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocument(),
+                ) { file -> file?.let(model::openBackup) }
+                val offered by model.offered.collectAsStateWithLifecycle()
+                offered?.let { RestoreDialog(it, onRestore = { model.restore(it) }, onDismiss = { model.offered.value = null }) }
                 val group by fellowship.state.collectAsStateWithLifecycle()
                 // Each fresh reading goes to the group, which sends back where everyone else is.
                 val walking = state as? UiState.Walking
@@ -50,6 +62,10 @@ class MainActivity : ComponentActivity() {
                     onStepsPerMile = model::setStepsPerMile,
                     onRestart = model::restart,
                     onEnterProgress = model::enterProgress,
+                    onAllowWidget = { askForWidget.launch(StepSource.BACKGROUND_PERMISSIONS) },
+                    onSaveBackup = { saveBackup.launch("middle-earth-walking-${LocalDate.now()}.json") },
+                    // Some file apps don't know what a .json file is, so this shows every file.
+                    onOpenBackup = { openBackup.launch(arrayOf("*/*")) },
                     onAlerts = { on ->
                         when {
                             !on -> model.setAlerts(false)
@@ -90,8 +106,8 @@ class PermissionsRationaleActivity : ComponentActivity() {
                     Text(
                         "Middle-earth Walking reads your step count to work out how far along the route you are. " +
                             "It only reads steps, never writes them. Your steps stay on this phone.\n\n" +
-                            "If you turn on stop notifications, it also reads your steps about every half hour " +
-                            "while it is closed, to tell you when you reach a new place.\n\n" +
+                            "If you turn on stop notifications or let the widget update itself, it also reads your steps about every half hour " +
+                            "while it is closed.\n\n" +
                             "If you join a fellowship, the app sends its members the name you choose, your route, " +
                             "how far you have walked and how many days you have been walking. This is stored online " +
                             "with Google Firebase. Leaving the fellowship deletes it.",

@@ -1,6 +1,7 @@
 package com.vincecurran.middleearthwalking
 
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -38,6 +39,9 @@ data class Settings(
     fun progress(steps: Long) = Progress(route, (headStart?.km ?: 0.0) + stepsToKm(steps, stepsPerMile))
 }
 
+/** The last step count read: [steps] since [from], and [stepsToday], both as of [at]. */
+data class Latest(val from: Instant, val steps: Long, val stepsToday: Long, val at: Instant)
+
 class JourneySettings(private val context: Context) {
     val settings: Flow<Settings> = context.dataStore.data.map { prefs ->
         Settings(
@@ -52,14 +56,23 @@ class JourneySettings(private val context: Context) {
     suspend fun setRoute(route: Route) = save { it[ROUTE] = route.id }
 
     /** Sets out at [start], or carries on from [headStart] on a journey that began then. */
-    suspend fun setStart(start: Instant, headStart: HeadStart? = null) = save {
-        it[STARTED_AT] = start.toEpochMilli()
+    suspend fun setStart(start: Instant, headStart: HeadStart? = null) = save { it.start(start, headStart) }
+
+    /** Puts back the journey in [backup]. Steps since it was saved count on top. */
+    suspend fun restore(backup: Backup) = save {
+        it[ROUTE] = backup.route.id
+        it[STEPS_PER_MILE] = backup.stepsPerMile
+        it.start(backup.startedAt, HeadStart(backup.km, backup.savedAt))
+    }
+
+    private fun MutablePreferences.start(start: Instant, headStart: HeadStart?) {
+        this[STARTED_AT] = start.toEpochMilli()
         if (headStart == null) {
-            it.remove(HEAD_START_KM)
-            it.remove(HEAD_START_AT)
+            remove(HEAD_START_KM)
+            remove(HEAD_START_AT)
         } else {
-            it[HEAD_START_KM] = headStart.km
-            it[HEAD_START_AT] = headStart.enteredAt.toEpochMilli()
+            this[HEAD_START_KM] = headStart.km
+            this[HEAD_START_AT] = headStart.enteredAt.toEpochMilli()
         }
     }
 
@@ -78,9 +91,27 @@ class JourneySettings(private val context: Context) {
         it[SEEN_KM] = km
     }
 
+    /** What the widget shows between readings, or null before the first one. */
+    suspend fun latest(): Latest? {
+        val prefs = context.dataStore.data.first()
+        return Latest(
+            from = Instant.ofEpochMilli(prefs[LATEST_FROM] ?: return null),
+            steps = prefs[LATEST_STEPS] ?: return null,
+            stepsToday = prefs[LATEST_TODAY] ?: return null,
+            at = Instant.ofEpochMilli(prefs[LATEST_AT] ?: return null),
+        )
+    }
+
+    suspend fun setLatest(latest: Latest) = save {
+        it[LATEST_FROM] = latest.from.toEpochMilli()
+        it[LATEST_STEPS] = latest.steps
+        it[LATEST_TODAY] = latest.stepsToday
+        it[LATEST_AT] = latest.at.toEpochMilli()
+    }
+
     private val Settings.journey get() = "${route.id}/${countFrom?.toEpochMilli()}"
 
-    private suspend fun save(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+    private suspend fun save(change: (MutablePreferences) -> Unit) {
         context.dataStore.edit { change(it) }
     }
 
@@ -93,5 +124,9 @@ class JourneySettings(private val context: Context) {
         val ALERTS = booleanPreferencesKey("alerts")
         val SEEN_JOURNEY = stringPreferencesKey("seen_journey")
         val SEEN_KM = doublePreferencesKey("seen_km")
+        val LATEST_FROM = longPreferencesKey("latest_from")
+        val LATEST_STEPS = longPreferencesKey("latest_steps")
+        val LATEST_TODAY = longPreferencesKey("latest_today")
+        val LATEST_AT = longPreferencesKey("latest_at")
     }
 }

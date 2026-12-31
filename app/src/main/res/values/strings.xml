@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Middle-earth Walking</string>
+    <string name="widget_description">Today\'s miles, where you are and how far it is to the next stop</string>
+    <string name="widget_today">Today\'s miles</string>
+    <string name="widget_place">Where you are</string>
+    <string name="widget_next">Miles to the next stop</string>
 </resources>

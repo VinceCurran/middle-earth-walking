@@ -8,6 +8,8 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** Reads step totals from Health Connect, which merges the phone's own count with any watch or fitness app. */
 class StepSource(private val context: Context) {
@@ -27,8 +29,8 @@ class StepSource(private val context: Context) {
     suspend fun canReadInBackground(): Boolean =
         backgroundPossible && client.permissionController.getGrantedPermissions().containsAll(BACKGROUND_PERMISSIONS)
 
-    suspend fun stepsSince(start: Instant): Long {
-        val now = Instant.now()
+    /** Steps from [start] until [now]. */
+    suspend fun stepsSince(start: Instant, now: Instant = Instant.now()): Long {
         if (!start.isBefore(now)) return 0
         val response = client.aggregate(
             AggregateRequest(
@@ -37,6 +39,13 @@ class StepSource(private val context: Context) {
             ),
         )
         return response[StepsRecord.COUNT_TOTAL] ?: 0
+    }
+
+    /** A reading for a journey that counts from [from]. */
+    suspend fun latest(from: Instant): Latest {
+        val now = Instant.ofEpochMilli(System.currentTimeMillis())
+        val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        return Latest(from, stepsSince(from, now), stepsSince(midnight, now), now)
     }
 
     companion object {
