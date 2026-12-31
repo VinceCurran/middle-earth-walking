@@ -95,8 +95,6 @@ internal fun stepsText(settings: Settings, steps: Long, today: Long, zone: ZoneI
     return "%,d steps today, $since".format(today)
 }
 
-internal fun miles(km: Double) = "%,.1f".format(km / KM_PER_MILE)
-
 /** [fellowship] draws the group's tab, and is null in a build without groups. [friends] go on the map. */
 @Composable
 fun JourneyScreen(
@@ -108,6 +106,8 @@ fun JourneyScreen(
     onRestart: () -> Unit,
     onAlerts: (Boolean) -> Unit = {},
     onAllowWidget: () -> Unit = {},
+    onHeight: (Height) -> Unit = {},
+    onUnits: (Units) -> Unit = {},
     onSaveBackup: () -> Unit = {},
     onOpenBackup: () -> Unit = {},
     onEnterProgress: (setOut: LocalDate, km: Double) -> Unit = { _, _ -> },
@@ -148,9 +148,10 @@ fun JourneyScreen(
                         Tab.STORY -> StoryScreen(storyDay(state.settings.route, state.daysWalking))
                         Tab.FELLOWSHIP -> fellowship?.invoke(state)
                         Tab.SETTINGS -> SettingsScreen(
-                            state, onAlerts, onAllowWidget, onStepsPerMile, onEnterProgress, onSaveBackup, onOpenBackup, onRestart,
+                            state, onAlerts, onAllowWidget, onStepsPerMile, onHeight, onUnits, onEnterProgress, onSaveBackup, onOpenBackup,
+                            onRestart,
                         )
-                        Tab.ABOUT -> AboutScreen(showFellowship = fellowship != null)
+                        Tab.ABOUT -> AboutScreen(state.settings.units, showFellowship = fellowship != null)
                     }
                 }
             }
@@ -202,9 +203,9 @@ private fun Journey(state: UiState.Walking) {
         stretches(route).forEach { (place, stops) ->
             val isOpen = open[place.name] == true
             item(key = "${route.id}/${place.km}") {
-                StopRow(place, progress, stops.size, isOpen) { open[place.name] = !isOpen }
+                StopRow(place, progress, state.settings.units, stops.size, isOpen) { open[place.name] = !isOpen }
             }
-            if (isOpen) items(stops, key = { "${route.id}/${it.km}" }) { StopRow(it, progress) }
+            if (isOpen) items(stops, key = { "${route.id}/${it.km}" }) { StopRow(it, progress, state.settings.units) }
         }
     }
 }
@@ -233,6 +234,7 @@ private fun RoutePicker(selected: Route, onChoose: (Route) -> Unit) {
 private fun ProgressCard(state: UiState.Walking) {
     val progress = state.progress
     val next = progress.nextStop
+    val units = state.settings.units
     Card(
         Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
         colors = CardDefaults.cardColors(
@@ -242,16 +244,16 @@ private fun ProgressCard(state: UiState.Walking) {
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (next == null) "You reached ${progress.lastStop.name}" else "${miles(progress.kmToNextStop)} miles to ${next.name}",
+                if (next == null) "You reached ${progress.lastStop.name}" else "${units.of(progress.kmToNextStop)} to ${next.name}",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text("${progress.lastStop.name}: ${progress.lastStop.note}")
             LinearProgressIndicator({ progress.fraction.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 4.dp))
             progress.next?.takeIf { next?.main == false }?.let {
-                Text("${miles(progress.kmToNext)} miles to ${it.name}, the next main place")
+                Text("${units.of(progress.kmToNext)} to ${it.name}, the next main place")
             }
-            Text("${miles(progress.km)} of ${miles(progress.route.totalKm)} miles walked")
+            Text("${units.number(progress.km)} of ${units.of(progress.route.totalKm)} walked")
             Text(stepsText(state.settings, state.steps, state.stepsToday))
             state.settings.startedAt?.let {
                 val day = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
@@ -269,13 +271,13 @@ private fun Fellowship(state: UiState.Walking) {
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
         )
-        state.companions.forEach { CompanionRow(it) }
+        state.companions.forEach { CompanionRow(it, state.settings.units) }
     }
 }
 
 @Composable
-private fun CompanionRow(companion: Companion) =
-    PersonRow(companion.route.walkers, place(companion), companion.kmAhead?.let(::gap))
+private fun CompanionRow(companion: Companion, units: Units) =
+    PersonRow(companion.route.walkers, place(companion), companion.kmAhead?.let { gap(it, units) })
 
 @Composable
 private fun PersonRow(name: String, note: String, distance: String?) {
@@ -322,21 +324,22 @@ private fun GandalfAndRiders(state: UiState.Walking) {
             )
         }
         (Characters.on(day).filter { it.side == Side.GANDALF } + riders).forEach {
-            PersonRow(it.name, it.note, away(you, it.point))
+            PersonRow(it.name, it.note, away(you, it.point, state.settings.units))
         }
         if (riders.isEmpty()) PersonRow("The Black Riders", "They are gone for good.", null)
     }
 }
 
-internal fun away(you: MapPoint, them: MapPoint): String {
-    val miles = you.distanceTo(them).roundToInt()
-    return if (miles < 5) "Beside you" else "$miles miles ${you.directionTo(them)}"
+internal fun away(you: MapPoint, them: MapPoint, units: Units): String {
+    val miles = you.distanceTo(them)
+    if (miles.roundToInt() < 5) return "Beside you"
+    return "${(miles * KM_PER_MILE / units.km).roundToInt()} ${units.many} ${you.directionTo(them)}"
 }
 
-internal fun gap(kmAhead: Double): String = when {
-    abs(kmAhead) < 0.05 * KM_PER_MILE -> "Beside you"
-    kmAhead > 0 -> "${miles(kmAhead)} miles ahead"
-    else -> "${miles(-kmAhead)} miles behind"
+internal fun gap(kmAhead: Double, units: Units): String = when {
+    abs(kmAhead) < 0.05 * units.km -> "Beside you"
+    kmAhead > 0 -> "${units.of(kmAhead)} ahead"
+    else -> "${units.of(-kmAhead)} behind"
 }
 
 /** A place on the trail. A main place with [stopsAfter] stops beyond it opens and closes them when tapped. */
@@ -344,6 +347,7 @@ internal fun gap(kmAhead: Double): String = when {
 private fun StopRow(
     stop: Stop,
     progress: Progress,
+    units: Units,
     stopsAfter: Int = 0,
     open: Boolean = false,
     onToggle: () -> Unit = {},
@@ -384,7 +388,7 @@ private fun StopRow(
                 color = if (reached) colors.onSurface else colors.onSurfaceVariant,
             )
             Text(
-                "Mile ${miles(stop.km)}" + when {
+                units.mark(stop.km).replaceFirstChar(Char::uppercase) + when {
                     onThisStretch -> ", you are on the road from here"
                     here -> ", the last place you reached"
                     else -> ""

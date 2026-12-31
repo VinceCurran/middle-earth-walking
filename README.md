@@ -37,6 +37,14 @@ Steps come from [Health Connect](https://developer.android.com/health-and-fitnes
 
 The journey starts on the day you allow step access. Switching route keeps your steps. Steps are the only health data the app asks for.
 
+### Your stride
+
+The app starts with 2,250 steps a mile. In the Settings tab you can enter your height, in feet and inches or in centimetres, and the app works the stride out from it. It takes a walking step as 0.414 of your height, which is a common rule of thumb. Your own step may differ, so you can also set the stride by hand. A new stride applies to steps already counted as well, but not to miles you entered or restored. Your height stays on the phone, and isn't in backups.
+
+### Miles, kilometres or leagues
+
+Distances are in miles unless you choose kilometres or leagues in the Settings tab. A league is taken as three miles. The widget and notifications follow the same choice.
+
 ### Stop notifications
 
 Turn on **Tell me when I reach a stop** in the Settings tab to hear about new stops while the app is closed. It is off to start with, because it needs two more permissions: to send notifications, and to read steps in the background. The app then checks your steps about every half hour. Android may hold checks back to save battery, so a notification can come later than that.

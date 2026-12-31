@@ -30,17 +30,17 @@ internal fun widgetText(settings: Settings, latest: Latest?, zone: ZoneId = Zone
     val progress = settings.progress(reading?.steps ?: 0)
     val at = reading?.at?.atZone(zone)
     val today = if (at == null || at.toLocalDate() != now.atZone(zone).toLocalDate()) {
-        "Open the app for today's miles"
+        "Open the app for today's ${settings.units.many}"
     } else {
         val time = at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        "${miles(stepsToKm(reading.stepsToday, settings.stepsPerMile))} miles today ($time)"
+        "${settings.units.of(stepsToKm(reading.stepsToday, settings.stepsPerMile))} today ($time)"
     }
-    val next = progress.nextStop?.let { "${miles(progress.kmToNextStop)} miles to ${it.name}" } ?: "The end of the road"
+    val next = progress.nextStop?.let { "${settings.units.of(progress.kmToNextStop)} to ${it.name}" } ?: "The end of the road"
     return WidgetText(today, progress.lastStop.name, next, (progress.fraction * 100).toInt())
 }
 
 /**
- * Today's miles, the last stop reached and the way to the next one, on the home screen.
+ * Today's distance, the last stop reached and the way to the next one, on the home screen.
  *
  * The app redraws it after each reading. Android also asks for an update every half hour, which reads the steps if
  * the walker lets the app do so while it is closed. It reads them here and not in WorkManager, because starting work

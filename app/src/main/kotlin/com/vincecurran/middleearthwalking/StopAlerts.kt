@@ -42,19 +42,19 @@ class StopAlerts(private val context: Context) {
 
     /** Announces the last of [reached], and names any others passed on the way to it. */
     @SuppressLint("MissingPermission") // Without the permission, areNotificationsEnabled is false.
-    fun announce(reached: List<Stop>, progress: Progress) {
+    fun announce(reached: List<Stop>, progress: Progress, units: Units) {
         if (reached.isEmpty() || !allowed) return
         val channel = NotificationChannel(CHANNEL, "Stops reached", NotificationManager.IMPORTANCE_DEFAULT)
         notifications.createNotificationChannel(channel)
-        notifications.notify(NOTIFICATION, build(reached, progress))
+        notifications.notify(NOTIFICATION, build(reached, progress, units))
     }
 
-    private fun build(reached: List<Stop>, progress: Progress): Notification {
+    private fun build(reached: List<Stop>, progress: Progress, units: Units): Notification {
         val stop = reached.last()
         val details = listOfNotNull(
             stop.note,
             reached.dropLast(1).takeIf { it.isNotEmpty() }?.let { "On the way: ${it.joinToString { s -> s.name }}." },
-            progress.nextStop?.let { "Next is ${it.name}, in ${miles(progress.kmToNextStop)} miles." },
+            progress.nextStop?.let { "Next is ${it.name}, in ${units.of(progress.kmToNextStop)}." },
         )
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
@@ -91,7 +91,7 @@ class StopWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val progress = settings.progress(steps.stepsSince(start))
             val seenKm = store.seenKm(settings)
             store.setSeen(settings, progress.km)
-            if (seenKm != null) StopAlerts(applicationContext).announce(progress.stopsSince(seenKm), progress)
+            if (seenKm != null) StopAlerts(applicationContext).announce(progress.stopsSince(seenKm), progress, settings.units)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

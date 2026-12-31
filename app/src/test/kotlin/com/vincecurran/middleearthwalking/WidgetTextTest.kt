@@ -22,6 +22,13 @@ class WidgetTextTest {
     }
 
     @Test
+    fun `follows the choice of kilometres`() {
+        val text = text(settings.copy(units = Units.KILOMETRES), Latest(setOut, 24_000, 5_000, now))
+        assertTrue(text.today, text.today.startsWith("4.0 km today ("))
+        assertEquals("10.3 km to Fir-wood camp", text.next)
+    }
+
+    @Test
     fun `yesterday's reading isn't passed off as today's`() {
         val text = text(settings, Latest(setOut, 24_000, 5_000, now.minusSeconds(86_400)))
         assertEquals("Open the app for today's miles", text.today)

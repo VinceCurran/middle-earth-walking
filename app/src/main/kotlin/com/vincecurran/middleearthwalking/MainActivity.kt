@@ -49,7 +49,10 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.OpenDocument(),
                 ) { file -> file?.let(model::openBackup) }
                 val offered by model.offered.collectAsStateWithLifecycle()
-                offered?.let { RestoreDialog(it, onRestore = { model.restore(it) }, onDismiss = { model.offered.value = null }) }
+                offered?.let {
+                    val units = (state as? UiState.Walking)?.settings?.units ?: Units.MILES
+                    RestoreDialog(it, units, onRestore = { model.restore(it) }, onDismiss = { model.offered.value = null })
+                }
                 val group by fellowship.state.collectAsStateWithLifecycle()
                 // Each fresh reading goes to the group, which sends back where everyone else is.
                 val walking = state as? UiState.Walking
@@ -60,6 +63,8 @@ class MainActivity : ComponentActivity() {
                     onRetry = model::refresh,
                     onChooseRoute = model::chooseRoute,
                     onStepsPerMile = model::setStepsPerMile,
+                    onHeight = model::setHeight,
+                    onUnits = model::setUnits,
                     onRestart = model::restart,
                     onEnterProgress = model::enterProgress,
                     onAllowWidget = { askForWidget.launch(StepSource.BACKGROUND_PERMISSIONS) },

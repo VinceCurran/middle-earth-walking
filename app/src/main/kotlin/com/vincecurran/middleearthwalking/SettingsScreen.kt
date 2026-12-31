@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -37,6 +38,8 @@ fun SettingsScreen(
     onAlerts: (Boolean) -> Unit,
     onAllowWidget: () -> Unit,
     onStepsPerMile: (Int) -> Unit,
+    onHeight: (Height) -> Unit,
+    onUnits: (Units) -> Unit,
     onEnterProgress: (setOut: LocalDate, km: Double) -> Unit,
     onSaveBackup: () -> Unit,
     onOpenBackup: () -> Unit,
@@ -49,7 +52,8 @@ fun SettingsScreen(
         Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         AlertSwitch(state.alerts, onAlerts)
         if (state.widgetBlocked) WidgetAccess(onAllowWidget)
-        Stride(state.settings.stepsPerMile, onStepsPerMile)
+        Stride(state.settings, onStepsPerMile, onHeight)
+        Distances(state.settings.units, onUnits)
         BackupButtons(onSaveBackup, onOpenBackup)
         Column {
             Text("Your journey", style = MaterialTheme.typography.titleMedium)
@@ -102,16 +106,45 @@ private fun WidgetAccess(onAllow: () -> Unit) {
 }
 
 @Composable
-private fun Stride(stepsPerMile: Int, onChange: (Int) -> Unit) {
-    var value by remember(stepsPerMile) { mutableFloatStateOf(stepsPerMile.toFloat()) }
+private fun Stride(settings: Settings, onChange: (Int) -> Unit, onHeight: (Height) -> Unit) {
+    var value by remember(settings.stepsPerMile) { mutableFloatStateOf(settings.stepsPerMile.toFloat()) }
+    var asking by rememberSaveable { mutableStateOf(false) }
     Column {
-        Text("Your stride: ${value.roundToInt()} steps a mile", style = MaterialTheme.typography.titleMedium)
+        Text("Your stride: ${settings.units.stride(value.roundToInt())}", style = MaterialTheme.typography.titleMedium)
+        Text(
+            (settings.height?.let { "Worked out from your height, $it. " } ?: "") +
+                "Drag to set it by hand. A new stride also applies to steps already counted, so how far you have come can change.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Slider(
             value = value,
             onValueChange = { value = (it / 50).roundToInt() * 50f },
             onValueChangeFinished = { onChange(value.roundToInt()) },
             valueRange = STEPS_PER_MILE_RANGE.first.toFloat()..STEPS_PER_MILE_RANGE.last.toFloat(),
         )
+        TextButton({ asking = true }) { Text(if (settings.height == null) "Work it out from your height" else "Change your height") }
+    }
+    if (asking) {
+        HeightForm(
+            settings.height,
+            settings.units,
+            onSave = {
+                asking = false
+                onHeight(it)
+            },
+            onDismiss = { asking = false },
+        )
+    }
+}
+
+@Composable
+private fun Distances(units: Units, onChange: (Units) -> Unit) {
+    Column {
+        Text("Show distances in", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Units.entries.forEach { FilterChip(it == units, { onChange(it) }, { Text(it.label) }) }
+        }
     }
 }
 
@@ -120,7 +153,7 @@ private fun BackupButtons(onSave: () -> Unit, onOpen: () -> Unit) {
     Column {
         Text("Backup", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Saves your route, miles, start date and stride to a file. Keep a copy somewhere other than this phone. " +
+            "Saves your route, distance, start date and stride to a file. Keep a copy somewhere other than this phone. " +
                 "A fellowship isn't included: join it again with its code.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

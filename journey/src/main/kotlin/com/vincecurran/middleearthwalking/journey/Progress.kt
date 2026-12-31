@@ -1,7 +1,19 @@
 package com.vincecurran.middleearthwalking.journey
 
+import kotlin.math.roundToInt
+
 const val DEFAULT_STEPS_PER_MILE = 2_250
-val STEPS_PER_MILE_RANGE = 1_600..3_000
+val STEPS_PER_MILE_RANGE = 1_500..4_000
+val HEIGHT_CM_RANGE = 100.0..250.0
+
+/** A walking step is about this much of a person's height. The usual estimates are 0.413 for women and 0.415 for men. */
+private const val STEP_PER_HEIGHT = 0.414
+
+/** An estimate for someone [heightCm] tall, walking at an ordinary pace. */
+fun stepsPerMile(heightCm: Double): Int {
+    require(heightCm in HEIGHT_CM_RANGE) { "Height out of range" }
+    return (KM_PER_MILE * 100_000 / (heightCm * STEP_PER_HEIGHT)).roundToInt()
+}
 
 fun stepsToKm(steps: Long, stepsPerMile: Int): Double {
     require(stepsPerMile > 0) { "stepsPerMile must be positive" }

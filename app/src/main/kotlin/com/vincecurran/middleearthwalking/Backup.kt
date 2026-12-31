@@ -66,7 +66,7 @@ data class Backup(val route: Route, val startedAt: Instant, val km: Double, val 
 
 /** Shows what is in the chosen file before it replaces the journey on this phone. */
 @Composable
-internal fun RestoreDialog(backup: Backup, onRestore: () -> Unit, onDismiss: () -> Unit) {
+internal fun RestoreDialog(backup: Backup, units: Units, onRestore: () -> Unit, onDismiss: () -> Unit) {
     val saved = mediumDate(backup.savedAt.atZone(ZoneId.systemDefault()).toLocalDate())
     val setOut = mediumDate(backup.startedAt.atZone(ZoneId.systemDefault()).toLocalDate())
     AlertDialog(
@@ -74,7 +74,7 @@ internal fun RestoreDialog(backup: Backup, onRestore: () -> Unit, onDismiss: () 
         title = { Text("Restore this journey?") },
         text = {
             Text(
-                "${backup.route.walkers}: ${miles(backup.km)} miles walked by $saved, having set out on $setOut.\n\n" +
+                "${backup.route.walkers}: ${units.of(backup.km)} walked by $saved, having set out on $setOut.\n\n" +
                     "It replaces the journey on this phone. Steps this phone has counted since the backup was saved are added on top.",
             )
         },

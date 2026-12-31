@@ -22,7 +22,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.vincecurran.middleearthwalking.journey.KM_PER_MILE
 import com.vincecurran.middleearthwalking.journey.Route
 import java.time.Instant
 import java.time.LocalDate
@@ -32,11 +31,11 @@ import java.time.format.FormatStyle
 
 fun mediumDate(date: LocalDate): String = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
-/** Reads miles as typed, with a point or a comma, as a distance along [route]. Null if they can't be on it. */
-fun readMiles(typed: String, route: Route): Double? {
-    val miles = typed.trim().replace(',', '.').toDoubleOrNull() ?: return null
+/** Reads a distance as typed, with a point or a comma, as a distance along [route]. Null if they can't be on it. */
+fun readDistance(typed: String, units: Units, route: Route): Double? {
+    val distance = typed.trim().replace(',', '.').toDoubleOrNull() ?: return null
     // Showing the end of the route rounds it, so what the walker reads there has to be accepted.
-    return (miles * KM_PER_MILE).takeIf { it >= 0 && it < route.totalKm + 0.1 * KM_PER_MILE }?.coerceAtMost(route.totalKm)
+    return (distance * units.km).takeIf { it >= 0 && it < route.totalKm + 0.1 * units.km }?.coerceAtMost(route.totalKm)
 }
 
 /** Opens a form for the day the walker set out and how far they have come, for someone who has changed phones. */
@@ -55,11 +54,12 @@ fun EnterProgress(label: String, state: UiState.Walking, onEnter: (setOut: Local
 @Composable
 private fun ProgressForm(state: UiState.Walking, onDismiss: () -> Unit, onEnter: (LocalDate, Double) -> Unit) {
     val route = state.progress.route
+    val units = state.settings.units
     val today = LocalDate.now()
     var setOut by rememberSaveable { mutableStateOf(today.minusDays(state.daysWalking.toLong())) }
-    var typed by rememberSaveable { mutableStateOf("%.1f".format(state.progress.km / KM_PER_MILE)) }
+    var typed by rememberSaveable { mutableStateOf("%.1f".format(state.progress.km / units.km)) }
     var choosingDate by rememberSaveable { mutableStateOf(false) }
-    val km = readMiles(typed, route)
+    val km = readDistance(typed, units, route)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Enter your progress") },
@@ -71,8 +71,8 @@ private fun ProgressForm(state: UiState.Walking, onDismiss: () -> Unit, onEnter:
                     typed,
                     { typed = it },
                     Modifier.fillMaxWidth(),
-                    label = { Text("Miles walked so far") },
-                    supportingText = { Text("From ${route.start.name}, up to ${miles(route.totalKm)}") },
+                    label = { Text("${units.label} walked so far") },
+                    supportingText = { Text("From ${route.start.name}, up to ${units.of(route.totalKm)}") },
                     isError = km == null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),

@@ -36,11 +36,13 @@ class EnterProgressTest {
     }
 
     @Test
-    fun `miles read with a point or a comma, and only along the route`() {
-        assertEquals(12.5 * KM_PER_MILE, readMiles(" 12.5 ", route)!!, 1e-9)
-        assertEquals(12.5 * KM_PER_MILE, readMiles("12,5", route)!!, 1e-9)
-        assertEquals(route.totalKm, readMiles("%.1f".format(route.totalKm / KM_PER_MILE), route)!!, 0.1)
-        listOf("", "far", "-1", "NaN", "Infinity", "99999").forEach { assertNull(it, readMiles(it, route)) }
+    fun `distances read with a point or a comma, and only along the route`() {
+        assertEquals(12.5 * KM_PER_MILE, readDistance(" 12.5 ", Units.MILES, route)!!, 1e-9)
+        assertEquals(12.5 * KM_PER_MILE, readDistance("12,5", Units.MILES, route)!!, 1e-9)
+        assertEquals(route.totalKm, readDistance("%.1f".format(route.totalKm / KM_PER_MILE), Units.MILES, route)!!, 0.1)
+        assertEquals(12.5, readDistance("12.5", Units.KILOMETRES, route)!!, 1e-9)
+        assertEquals(route.totalKm, readDistance("%.1f".format(route.totalKm), Units.KILOMETRES, route)!!, 0.1)
+        listOf("", "far", "-1", "NaN", "Infinity", "99999").forEach { assertNull(it, readDistance(it, Units.MILES, route)) }
     }
 
     @Test

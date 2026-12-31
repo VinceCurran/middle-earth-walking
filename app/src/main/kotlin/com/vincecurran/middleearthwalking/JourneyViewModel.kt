@@ -170,6 +170,21 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Sets the stride to the usual one for this height. */
+    fun setHeight(height: Height) {
+        viewModelScope.launch {
+            settings.setHeight(height)
+            refresh()
+        }
+    }
+
+    fun setUnits(units: Units) {
+        viewModelScope.launch {
+            settings.setUnits(units)
+            refresh()
+        }
+    }
+
     /** Goes back to the start of the route, counting from this moment. */
     fun restart() {
         viewModelScope.launch {

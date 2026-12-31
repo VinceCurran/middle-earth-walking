@@ -63,7 +63,7 @@ fun FellowshipScreen(
             item { SetOutTogether(state.busy, onCreate, onJoin) }
         } else {
             item { Invitation(membership) }
-            items(everyone(membership, me, state.walkers.orEmpty()), key = { it.id }) { WalkerRow(it, me.progress) }
+            items(everyone(membership, me, state.walkers.orEmpty()), key = { it.id }) { WalkerRow(it, me.progress, me.settings.units) }
             if (state.walkers?.isEmpty() == true) {
                 item { Text("Nobody else is here yet. Send your friends the code.") }
             }
@@ -159,7 +159,7 @@ private fun Invitation(membership: Membership) {
 }
 
 @Composable
-private fun WalkerRow(walker: Walker, me: Progress) {
+private fun WalkerRow(walker: Walker, me: Progress, units: Units) {
     val progress = walker.progress
     val isPlayer = walker.id == PLAYER
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -168,7 +168,7 @@ private fun WalkerRow(walker: Walker, me: Progress) {
             Text(if (isPlayer) "${walker.name} (you)" else walker.name, style = MaterialTheme.typography.titleMedium)
             Text(place(progress), style = MaterialTheme.typography.bodyMedium, color = quiet)
             // Enough for a friend to carry on by hand if they lose their phone.
-            Text("Day ${walker.day}, mile ${miles(progress.km)}", style = MaterialTheme.typography.bodySmall, color = quiet)
+            Text("Day ${walker.day}, ${units.mark(progress.km)}", style = MaterialTheme.typography.bodySmall, color = quiet)
             if (!isPlayer) {
                 Text(
                     "Set out on ${mediumDate(walker.setOut)}, updated ${ago(walker)}",
@@ -177,7 +177,7 @@ private fun WalkerRow(walker: Walker, me: Progress) {
                 )
             }
         }
-        if (!isPlayer) Text(gap(progress.kmFromBagEnd - me.kmFromBagEnd), fontWeight = FontWeight.Medium)
+        if (!isPlayer) Text(gap(progress.kmFromBagEnd - me.kmFromBagEnd, units), fontWeight = FontWeight.Medium)
     }
 }
 

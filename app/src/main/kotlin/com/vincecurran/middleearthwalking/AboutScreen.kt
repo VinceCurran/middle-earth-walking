@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.vincecurran.middleearthwalking.journey.KM_PER_MILE
 import com.vincecurran.middleearthwalking.journey.Routes
 import kotlin.math.roundToInt
 
@@ -23,10 +22,10 @@ private const val MAP_SOURCE = "https://github.com/Jean-Tinland/middle-earth"
 
 /** What the app is and how it works. [showFellowship] is false in a build without groups. */
 @Composable
-fun AboutScreen(showFellowship: Boolean) {
+fun AboutScreen(units: Units, showFellowship: Boolean) {
     val links = LocalUriHandler.current
     val route = Routes.byId(null)
-    val length = "%,d".format((route.totalKm / KM_PER_MILE).roundToInt())
+    val length = "%,d".format((route.totalKm / units.km).roundToInt())
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -46,11 +45,11 @@ fun AboutScreen(showFellowship: Boolean) {
         Text(
             "Walk to Mordor, one ordinary day at a time. This app turns your daily steps into a journey across " +
                 "Middle-earth, in the footsteps of the Fellowship. Frodo and Sam's road from ${route.start.name} to " +
-                "${route.stops.last().name} is $length miles, and the others' roads are there to choose too.",
+                "${route.stops.last().name} is $length ${units.many}, and the others' roads are there to choose too.",
         )
         Section(
             "How it works",
-            "Your phone counts your steps and shares them through Health Connect. The app turns them into miles, using " +
+            "Your phone counts your steps and shares them through Health Connect. The app works out how far you have walked, using " +
                 "the stride in Settings. It also shows where each member of the Fellowship was after the " +
                 "same number of days, so you can see whether you are keeping up.",
         )
@@ -61,14 +60,14 @@ fun AboutScreen(showFellowship: Boolean) {
                 "Map: where you and everyone else are.",
                 "Story: what happens in the tale today.",
                 "Fellowship: walk together with friends.".takeIf { showFellowship },
-                "Settings: your stride, backups, notifications and starting again.",
+                "Settings: your stride, distance units, backups, notifications and starting again.",
             ).joinToString("\n"),
         )
         Section(
             "Your data",
             "The app only reads your steps, and they stay on this phone." +
                 if (showFellowship) {
-                    " If you join a fellowship, its members see the name you choose, your route, your miles and how many " +
+                    " If you join a fellowship, its members see the name you choose, your route, how far you have walked and how many " +
                         "days you have been walking."
                 } else {
                     ""

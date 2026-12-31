@@ -31,7 +31,7 @@ internal fun StartAgainDialog(onStartAgain: () -> Unit, onDismiss: () -> Unit) {
         title = { Text("Start again?") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Your journey goes back to the first mile, counting from now. Save a backup first if you may want it back.")
+                Text("Your journey goes back to the start of the road, counting from now. Save a backup first if you may want it back.")
                 OutlinedTextField(
                     typed,
                     { typed = it },
