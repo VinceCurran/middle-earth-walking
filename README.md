@@ -43,7 +43,7 @@ The app starts with 2,250 steps a mile. In the Settings tab you can enter your h
 
 ### Miles, kilometres or leagues
 
-Distances are in miles unless you choose kilometres or leagues in the Settings tab. A league is taken as three miles. The widget and notifications follow the same choice.
+Distances are in miles unless you choose kilometres or leagues in the Settings tab. A league is taken as three miles, so leagues are shown with the miles left over, such as 23 leagues and 2 miles. The widget and notifications follow the same choice.
 
 ### Stop notifications
 

@@ -253,7 +253,7 @@ private fun ProgressCard(state: UiState.Walking) {
             progress.next?.takeIf { next?.main == false }?.let {
                 Text("${units.of(progress.kmToNext)} to ${it.name}, the next main place")
             }
-            Text("${units.number(progress.km)} of ${units.of(progress.route.totalKm)} walked")
+            Text("${units.outOf(progress.km, progress.route.totalKm)} walked")
             Text(stepsText(state.settings, state.steps, state.stepsToday))
             state.settings.startedAt?.let {
                 val day = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
@@ -337,9 +337,9 @@ internal fun away(you: MapPoint, them: MapPoint, units: Units): String {
 }
 
 internal fun gap(kmAhead: Double, units: Units): String = when {
-    abs(kmAhead) < 0.05 * units.km -> "Beside you"
-    kmAhead > 0 -> "${units.of(kmAhead)} ahead"
-    else -> "${units.of(-kmAhead)} behind"
+    abs(kmAhead) < 0.05 * KM_PER_MILE -> "Beside you"
+    kmAhead > 0 -> "${units.short(kmAhead)} ahead"
+    else -> "${units.short(-kmAhead)} behind"
 }
 
 /** A place on the trail. A main place with [stopsAfter] stops beyond it opens and closes them when tapped. */

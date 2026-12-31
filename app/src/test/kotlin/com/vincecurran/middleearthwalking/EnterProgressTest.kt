@@ -46,6 +46,17 @@ class EnterProgressTest {
     }
 
     @Test
+    fun `leagues are typed with the miles on top`() {
+        assertEquals(71 * KM_PER_MILE, readLeagues("23", "2", route)!!, 1e-9)
+        assertEquals(74 * KM_PER_MILE, readLeagues("23", "5", route)!!, 1e-9)
+        assertEquals(69 * KM_PER_MILE, readLeagues("23", "", route)!!, 1e-9)
+        assertEquals(1.5 * KM_PER_MILE, readLeagues("", "1.5", route)!!, 1e-9)
+        val (leagues, miles) = toLeaguesAndMiles(route.totalKm)
+        assertEquals(route.totalKm, readLeagues(leagues, miles, route)!!, 0.1)
+        for ((l, m) in listOf("" to "", "x" to "1", "-1" to "5", "1" to "-1", "593" to "50")) assertNull("$l, $m", readLeagues(l, m, route))
+    }
+
+    @Test
     fun `friends see the day a walker set out, even from an old update`() {
         val zone = ZoneId.systemDefault()
         val updated = LocalDate.of(2026, 12, 20).atTime(18, 0).atZone(zone).toInstant()

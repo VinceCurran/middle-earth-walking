@@ -2,6 +2,7 @@ package com.vincecurran.middleearthwalking
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -38,6 +39,15 @@ fun readDistance(typed: String, units: Units, route: Route): Double? {
     return (distance * units.km).takeIf { it >= 0 && it < route.totalKm + 0.1 * units.km }?.coerceAtMost(route.totalKm)
 }
 
+/** Reads leagues and the miles on top of them. Either can be empty, but not both. */
+fun readLeagues(leagues: String, miles: String, route: Route): Double? {
+    if (leagues.isBlank() && miles.isBlank()) return null
+    val inLeagues = readDistance(leagues.ifBlank { "0" }, Units.LEAGUES, route) ?: return null
+    val inMiles = readDistance(miles.ifBlank { "0" }, Units.MILES, route) ?: return null
+    // Within the same rounding that readDistance allows at the end of the route.
+    return (inLeagues + inMiles).takeIf { it < route.totalKm + 0.1 * Units.MILES.km }?.coerceAtMost(route.totalKm)
+}
+
 /** Opens a form for the day the walker set out and how far they have come, for someone who has changed phones. */
 @Composable
 fun EnterProgress(label: String, state: UiState.Walking, onEnter: (setOut: LocalDate, km: Double) -> Unit) {
@@ -59,7 +69,11 @@ private fun ProgressForm(state: UiState.Walking, onDismiss: () -> Unit, onEnter:
     var setOut by rememberSaveable { mutableStateOf(today.minusDays(state.daysWalking.toLong())) }
     var typed by rememberSaveable { mutableStateOf("%.1f".format(state.progress.km / units.km)) }
     var choosingDate by rememberSaveable { mutableStateOf(false) }
-    val km = readDistance(typed, units, route)
+    val inLeagues = units == Units.LEAGUES
+    val (wholeLeagues, milesLeft) = toLeaguesAndMiles(state.progress.km)
+    var leagues by rememberSaveable { mutableStateOf(wholeLeagues) }
+    var extraMiles by rememberSaveable { mutableStateOf(milesLeft) }
+    val km = if (inLeagues) readLeagues(leagues, extraMiles, route) else readDistance(typed, units, route)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Enter your progress") },
@@ -67,16 +81,18 @@ private fun ProgressForm(state: UiState.Walking, onDismiss: () -> Unit, onEnter:
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("This replaces the journey on this phone. Steps you take from now on count on top.")
                 OutlinedButton({ choosingDate = true }, Modifier.fillMaxWidth()) { Text("Set out on ${mediumDate(setOut)}") }
-                OutlinedTextField(
-                    typed,
-                    { typed = it },
-                    Modifier.fillMaxWidth(),
-                    label = { Text("${units.label} walked so far") },
-                    supportingText = { Text("From ${route.start.name}, up to ${units.of(route.totalKm)}") },
-                    isError = km == null,
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                )
+                if (inLeagues) {
+                    Text("Walked so far, from ${route.start.name}, up to ${units.of(route.totalKm)}:")
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DistanceField(leagues, { leagues = it }, "Leagues", km == null, Modifier.weight(1f))
+                        DistanceField(extraMiles, { extraMiles = it }, "Miles", km == null, Modifier.weight(1f))
+                    }
+                } else {
+                    DistanceField(
+                        typed, { typed = it }, "${units.label} walked so far", km == null, Modifier.fillMaxWidth(),
+                        "From ${route.start.name}, up to ${units.of(route.totalKm)}",
+                    )
+                }
             }
         },
         confirmButton = { TextButton({ km?.let { onEnter(setOut, it) } }, enabled = km != null) { Text("Save") } },
@@ -88,6 +104,27 @@ private fun ProgressForm(state: UiState.Walking, onDismiss: () -> Unit, onEnter:
             choosingDate = false
         }
     }
+}
+
+@Composable
+private fun DistanceField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    wrong: Boolean,
+    modifier: Modifier,
+    note: String? = null,
+) {
+    OutlinedTextField(
+        value,
+        onChange,
+        modifier,
+        label = { Text(label) },
+        supportingText = note?.let { { Text(it) } },
+        isError = wrong,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

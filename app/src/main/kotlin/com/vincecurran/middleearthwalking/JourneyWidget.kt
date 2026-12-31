@@ -33,9 +33,9 @@ internal fun widgetText(settings: Settings, latest: Latest?, zone: ZoneId = Zone
         "Open the app for today's ${settings.units.many}"
     } else {
         val time = at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        "${settings.units.of(stepsToKm(reading.stepsToday, settings.stepsPerMile))} today ($time)"
+        "${settings.units.short(stepsToKm(reading.stepsToday, settings.stepsPerMile))} today ($time)"
     }
-    val next = progress.nextStop?.let { "${settings.units.of(progress.kmToNextStop)} to ${it.name}" } ?: "The end of the road"
+    val next = progress.nextStop?.let { "${settings.units.short(progress.kmToNextStop)} to ${it.name}" } ?: "The end of the road"
     return WidgetText(today, progress.lastStop.name, next, (progress.fraction * 100).toInt())
 }
 
