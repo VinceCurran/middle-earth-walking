@@ -148,8 +148,8 @@ fun JourneyScreen(
                         Tab.STORY -> StoryScreen(storyDay(state.settings.route, state.daysWalking))
                         Tab.FELLOWSHIP -> fellowship?.invoke(state)
                         Tab.SETTINGS -> SettingsScreen(
-                            state, onAlerts, onAllowWidget, onStepsPerMile, onHeight, onUnits, onEnterProgress, onSaveBackup, onOpenBackup,
-                            onRestart,
+                            state, fellowship != null, onAlerts, onAllowWidget, onStepsPerMile, onHeight, onUnits, onEnterProgress,
+                            onSaveBackup, onOpenBackup, onRestart,
                         )
                         Tab.ABOUT -> AboutScreen(state.settings.units, showFellowship = fellowship != null)
                     }

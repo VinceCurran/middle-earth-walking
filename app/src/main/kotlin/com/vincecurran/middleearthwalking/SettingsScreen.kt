@@ -35,6 +35,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(
     state: UiState.Walking,
+    showFellowship: Boolean,
     onAlerts: (Boolean) -> Unit,
     onAllowWidget: () -> Unit,
     onStepsPerMile: (Int) -> Unit,
@@ -54,7 +55,7 @@ fun SettingsScreen(
         if (state.widgetBlocked) WidgetAccess(onAllowWidget)
         Stride(state.settings, onStepsPerMile, onHeight)
         Distances(state.settings.units, onUnits)
-        BackupButtons(onSaveBackup, onOpenBackup)
+        BackupButtons(showFellowship, onSaveBackup, onOpenBackup)
         Column {
             Text("Your journey", style = MaterialTheme.typography.titleMedium)
             EnterProgress("Enter your progress by hand", state, onEnterProgress)
@@ -149,12 +150,12 @@ private fun Distances(units: Units, onChange: (Units) -> Unit) {
 }
 
 @Composable
-private fun BackupButtons(onSave: () -> Unit, onOpen: () -> Unit) {
+private fun BackupButtons(showFellowship: Boolean, onSave: () -> Unit, onOpen: () -> Unit) {
     Column {
         Text("Backup", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Saves your route, distance, start date and stride to a file. Keep a copy somewhere other than this phone. " +
-                "A fellowship isn't included: join it again with its code.",
+            "Saves your route, distance, start date and stride to a file. Keep a copy somewhere other than this phone." +
+                if (showFellowship) " A fellowship isn't included: join it again with its code." else "",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

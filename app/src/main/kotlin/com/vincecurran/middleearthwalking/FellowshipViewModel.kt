@@ -21,6 +21,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** Whether this build was given a Firebase project, and so has fellowships. */
+val FELLOWSHIPS = BuildConfig.FIREBASE_PROJECT_ID.isNotEmpty() && BuildConfig.FIREBASE_API_KEY.isNotEmpty()
+
 private val Context.fellowshipStore by preferencesDataStore("fellowship")
 
 /** The group this phone is in. [me] is the name the others see. */
@@ -88,7 +91,7 @@ fun describe(e: Exception): Problem = when (e) {
 
 class FellowshipViewModel(app: Application) : AndroidViewModel(app) {
     /** False in a build with no Firebase project, which leaves fellowships out of the app. */
-    val available = BuildConfig.FIREBASE_PROJECT_ID.isNotEmpty() && BuildConfig.FIREBASE_API_KEY.isNotEmpty()
+    val available = FELLOWSHIPS
 
     private val store = FellowshipStore(app)
     private val api = FellowshipApi(Backend(BuildConfig.FIREBASE_PROJECT_ID, BuildConfig.FIREBASE_API_KEY), store)

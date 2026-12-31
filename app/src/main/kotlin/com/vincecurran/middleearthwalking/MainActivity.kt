@@ -112,10 +112,14 @@ class PermissionsRationaleActivity : ComponentActivity() {
                         "Middle-earth Walking reads your step count to work out how far along the route you are. " +
                             "It only reads steps, never writes them. Your steps stay on this phone.\n\n" +
                             "If you turn on stop notifications or let the widget update itself, it also reads your steps about every half hour " +
-                            "while it is closed.\n\n" +
-                            "If you join a fellowship, the app sends its members the name you choose, your route, " +
-                            "how far you have walked and how many days you have been walking. This is stored online " +
-                            "with Google Firebase. Leaving the fellowship deletes it.",
+                            "while it is closed." +
+                            if (FELLOWSHIPS) {
+                                "\n\nIf you join a fellowship, the app sends its members the name you choose, your route, " +
+                                    "how far you have walked and how many days you have been walking. This is stored online " +
+                                    "with Google Firebase. Leaving the fellowship deletes it."
+                            } else {
+                                ""
+                            },
                         Modifier.padding(insets).padding(24.dp),
                     )
                 }
