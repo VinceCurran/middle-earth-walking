@@ -39,7 +39,7 @@ The journey starts on the day you allow step access. Switching route keeps your 
 
 ### Stop notifications
 
-Turn on **Tell me when I reach a stop** in the Journey tab to hear about new stops while the app is closed. It is off to start with, because it needs two more permissions: to send notifications, and to read steps in the background. The app then checks your steps about every half hour. Android may hold checks back to save battery, so a notification can come later than that.
+Turn on **Tell me when I reach a stop** in the Settings tab to hear about new stops while the app is closed. It is off to start with, because it needs two more permissions: to send notifications, and to read steps in the background. The app then checks your steps about every half hour. Android may hold checks back to save battery, so a notification can come later than that.
 
 ### No steps?
 
@@ -47,13 +47,13 @@ If Health Connect has no steps for the last day, the Journey tab shows a card wi
 
 ## Widget
 
-The home screen widget shows today's miles, the last stop you reached and how far it is to the next one. It updates each time you open the app. To have it update about every half hour as well, add the widget, open the app and tap **Allow** under **Keep the widget up to date**.
+The home screen widget shows today's miles, the last stop you reached and how far it is to the next one. It updates each time you open the app. To have it update about every half hour as well, add the widget, open the Settings tab and tap **Allow** under **Keep the widget up to date**.
 
 ## Backup
 
-**Save a backup**, near the bottom of the Journey tab, writes your route, miles, start date and stride to a file. **Restore a backup** puts them back after a reset or on a new phone. Steps the phone has counted since the backup was saved are added on top. Fellowships aren't included.
+**Save a backup**, in the Settings tab, writes your route, miles, start date and stride to a file. **Restore a backup** puts them back after a reset or on a new phone. Steps the phone has counted since the backup was saved are added on top. Fellowships aren't included.
 
-**Start again from the beginning** asks you to type ACCEPT first.
+**Start again from the beginning**, also in Settings, asks you to type ACCEPT first.
 
 ## Fellowships
 
@@ -79,7 +79,7 @@ Anyone can read both values out of a built app, so they aren't secrets. The rule
 
 ## Changing phones
 
-A new phone starts a new journey. To carry on the old one, restore a [backup](#backup). Without one, tap **Enter your progress by hand** on the Journey tab and give the day you set out and the miles you had walked. New steps count on top.
+A new phone starts a new journey. To carry on the old one, restore a [backup](#backup). Without one, tap **Enter your progress by hand** on the Settings tab and give the day you set out and the miles you had walked. New steps count on top.
 
 If you are in a fellowship, tap **Leave** on the old phone first, then join again with the same code. If the old phone is lost, your friends can read you your miles and start date from the Fellowship tab. Your old entry stays there until it is deleted in the Firebase console.
 

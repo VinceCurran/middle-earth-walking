@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -30,17 +30,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vincecurran.middleearthwalking.journey.BlackRiders
 import com.vincecurran.middleearthwalking.journey.Characters
 import com.vincecurran.middleearthwalking.journey.Companion
@@ -62,7 +59,6 @@ import com.vincecurran.middleearthwalking.journey.MapPoint
 import com.vincecurran.middleearthwalking.journey.Progress
 import com.vincecurran.middleearthwalking.journey.Route
 import com.vincecurran.middleearthwalking.journey.Routes
-import com.vincecurran.middleearthwalking.journey.STEPS_PER_MILE_RANGE
 import com.vincecurran.middleearthwalking.journey.Side
 import com.vincecurran.middleearthwalking.journey.Stop
 import com.vincecurran.middleearthwalking.journey.point
@@ -79,7 +75,24 @@ enum class Tab(val title: String, @DrawableRes val icon: Int) {
     MAP("Map", R.drawable.ic_map),
     STORY("Story", R.drawable.ic_story),
     FELLOWSHIP("Fellowship", R.drawable.ic_fellowship),
+    SETTINGS("Settings", R.drawable.ic_settings),
     ABOUT("About", R.drawable.ic_about),
+}
+
+/** Today's steps and the journey's. They differ on a day when the journey began partway through. */
+internal fun stepsText(settings: Settings, steps: Long, today: Long, zone: ZoneId = ZoneId.systemDefault(), day: LocalDate = LocalDate.now(zone)): String {
+    val from = settings.countFrom?.atZone(zone)
+    val since = when {
+        from == null || (settings.headStart == null && from.toLocalDate() < day) -> "%,d in all".format(steps)
+        from.toLocalDate() < day -> "%,d since ${mediumDate(from.toLocalDate())}".format(steps)
+        // The journey counts everything from midnight, so there is nothing to tell apart.
+        from.toInstant() == day.atStartOfDay(zone).toInstant() -> "%,d in all".format(steps)
+        else -> {
+            val time = from.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            "%,d of them since ${if (settings.headStart == null) "you set out at " else ""}$time".format(steps)
+        }
+    }
+    return "%,d steps today, $since".format(today)
 }
 
 internal fun miles(km: Double) = "%,.1f".format(km / KM_PER_MILE)
@@ -122,12 +135,10 @@ fun JourneyScreen(
             )
             UiState.ReadFailed -> Message(insets, "Your steps couldn't be read just now.", "Try again", onRetry)
             is UiState.Walking -> Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
-                if (tab != Tab.ABOUT) RoutePicker(state.settings.route, onChooseRoute)
+                if (tab != Tab.SETTINGS && tab != Tab.ABOUT) RoutePicker(state.settings.route, onChooseRoute)
                 Box(Modifier.weight(1f)) {
                     when (tab) {
-                        Tab.JOURNEY -> Journey(
-                            state, onStepsPerMile, onRestart, onAlerts, onAllowWidget, onSaveBackup, onOpenBackup, onEnterProgress,
-                        )
+                        Tab.JOURNEY -> Journey(state)
                         Tab.MAP -> JourneyMap(
                             state.progress,
                             state.companions,
@@ -136,6 +147,9 @@ fun JourneyScreen(
                         )
                         Tab.STORY -> StoryScreen(storyDay(state.settings.route, state.daysWalking))
                         Tab.FELLOWSHIP -> fellowship?.invoke(state)
+                        Tab.SETTINGS -> SettingsScreen(
+                            state, onAlerts, onAllowWidget, onStepsPerMile, onEnterProgress, onSaveBackup, onOpenBackup, onRestart,
+                        )
                         Tab.ABOUT -> AboutScreen(showFellowship = fellowship != null)
                     }
                 }
@@ -152,7 +166,8 @@ private fun TabBar(selected: Tab, showFellowship: Boolean, onSelect: (Tab) -> Un
                 selected = tab == selected,
                 onClick = { onSelect(tab) },
                 icon = { Icon(painterResource(tab.icon), contentDescription = null) },
-                label = { Text(tab.title) },
+                // Six names are a squeeze on a narrow phone, so long ones shrink to fit.
+                label = { Text(tab.title, maxLines = 1, autoSize = TextAutoSize.StepBased(8.sp, LocalTextStyle.current.fontSize)) },
             )
         }
     }
@@ -171,16 +186,7 @@ private fun Message(insets: PaddingValues, text: String, action: String, onActio
 }
 
 @Composable
-private fun Journey(
-    state: UiState.Walking,
-    onStepsPerMile: (Int) -> Unit,
-    onRestart: () -> Unit,
-    onAlerts: (Boolean) -> Unit,
-    onAllowWidget: () -> Unit,
-    onSaveBackup: () -> Unit,
-    onOpenBackup: () -> Unit,
-    onEnterProgress: (LocalDate, Double) -> Unit,
-) {
+private fun Journey(state: UiState.Walking) {
     val progress = state.progress
     val route = progress.route
     // The stretch being walked starts open. Opening or closing others lasts until the walker reaches the next place.
@@ -191,13 +197,6 @@ private fun Journey(
     ) {
         item { ProgressCard(state) }
         if (!state.counting) item { NoStepsCard(inOwnerProfile(LocalContext.current)) }
-        // Someone who has just moved to a new phone needs this straight away. Later it is only at the bottom.
-        if (state.daysWalking == 0 && state.settings.headStart == null) {
-            item { EnterProgress("Already on your way? Enter your progress", state, onEnterProgress) }
-            item { TextButton(onOpenBackup) { Text("Restore a backup") } }
-        }
-        if (state.widgetBlocked) item { WidgetAccess(onAllowWidget) }
-        item { AlertSwitch(state.alerts, onAlerts) }
         item { Fellowship(state) }
         item { GandalfAndRiders(state) }
         stretches(route).forEach { (place, stops) ->
@@ -207,10 +206,6 @@ private fun Journey(
             }
             if (isOpen) items(stops, key = { "${route.id}/${it.km}" }) { StopRow(it, progress) }
         }
-        item { Stride(state.settings.stepsPerMile, onStepsPerMile) }
-        item { EnterProgress("Enter your progress by hand", state, onEnterProgress) }
-        item { BackupButtons(onSaveBackup, onOpenBackup) }
-        item { Restart(onRestart) }
     }
 }
 
@@ -257,42 +252,12 @@ private fun ProgressCard(state: UiState.Walking) {
                 Text("${miles(progress.kmToNext)} miles to ${it.name}, the next main place")
             }
             Text("${miles(progress.km)} of ${miles(progress.route.totalKm)} miles walked")
-            val since = state.settings.headStart?.let { "since " + mediumDate(it.enteredAt.atZone(ZoneId.systemDefault()).toLocalDate()) }
-                ?: "in all"
-            Text("%,d steps today, %,d $since".format(state.stepsToday, state.steps))
+            Text(stepsText(state.settings, state.steps, state.stepsToday))
             state.settings.startedAt?.let {
                 val day = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
                 Text("Set out on $day", style = MaterialTheme.typography.bodySmall)
             }
         }
-    }
-}
-
-@Composable
-private fun AlertSwitch(alerts: Alerts, onChange: (Boolean) -> Unit) {
-    val possible = alerts != Alerts.IMPOSSIBLE
-    Row(
-        Modifier.fillMaxWidth()
-            .toggleable(alerts == Alerts.ON, enabled = possible, role = Role.Switch, onValueChange = onChange)
-            .padding(bottom = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Tell me when I reach a stop", style = MaterialTheme.typography.titleMedium)
-            Text(
-                when (alerts) {
-                    Alerts.OFF, Alerts.ON -> "Checks your steps about every half hour, even when the app is closed."
-                    Alerts.BLOCKED ->
-                        "Not allowed yet. In your phone's settings, allow notifications for this app, and in " +
-                            "Health Connect let it read steps in the background."
-                    Alerts.IMPOSSIBLE -> "This needs a newer version of Health Connect than your phone has."
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(alerts == Alerts.ON, onCheckedChange = null, enabled = possible)
     }
 }
 
@@ -437,66 +402,5 @@ private fun StopRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun Stride(stepsPerMile: Int, onChange: (Int) -> Unit) {
-    var value by remember(stepsPerMile) { mutableFloatStateOf(stepsPerMile.toFloat()) }
-    Column(Modifier.padding(top = 8.dp)) {
-        Text("Your stride: ${value.roundToInt()} steps a mile", style = MaterialTheme.typography.titleSmall)
-        Slider(
-            value = value,
-            onValueChange = { value = (it / 50).roundToInt() * 50f },
-            onValueChangeFinished = { onChange(value.roundToInt()) },
-            valueRange = STEPS_PER_MILE_RANGE.first.toFloat()..STEPS_PER_MILE_RANGE.last.toFloat(),
-        )
-    }
-}
-
-/** Without this access the widget only changes when the app is opened. */
-@Composable
-private fun WidgetAccess(onAllow: () -> Unit) {
-    Column(Modifier.padding(bottom = 20.dp)) {
-        Text("Keep the widget up to date", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Let the app read your steps while it is closed, about every half hour. If nothing happens when you tap " +
-                "the button, allow it in Health Connect's settings.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onAllow) { Text("Allow") }
-    }
-}
-
-@Composable
-private fun BackupButtons(onSave: () -> Unit, onOpen: () -> Unit) {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text("Backup", style = MaterialTheme.typography.titleSmall)
-        Text(
-            "Saves your route, miles, start date and stride to a file. Keep a copy somewhere other than this phone. " +
-                "A fellowship isn't included: join it again with its code.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row {
-            TextButton(onSave) { Text("Save a backup") }
-            TextButton(onOpen) { Text("Restore a backup") }
-        }
-    }
-}
-
-@Composable
-private fun Restart(onRestart: () -> Unit) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
-    TextButton({ confirming = true }) { Text("Start again from the beginning") }
-    if (confirming) {
-        StartAgainDialog(
-            onStartAgain = {
-                confirming = false
-                onRestart()
-            },
-            onDismiss = { confirming = false },
-        )
     }
 }

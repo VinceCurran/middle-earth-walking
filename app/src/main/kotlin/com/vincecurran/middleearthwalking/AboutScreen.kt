@@ -51,7 +51,7 @@ fun AboutScreen(showFellowship: Boolean) {
         Section(
             "How it works",
             "Your phone counts your steps and shares them through Health Connect. The app turns them into miles, using " +
-                "the stride you set on the Journey tab. It also shows where each member of the Fellowship was after the " +
+                "the stride in Settings. It also shows where each member of the Fellowship was after the " +
                 "same number of days, so you can see whether you are keeping up.",
         )
         Section(
@@ -61,6 +61,7 @@ fun AboutScreen(showFellowship: Boolean) {
                 "Map: where you and everyone else are.",
                 "Story: what happens in the tale today.",
                 "Fellowship: walk together with friends.".takeIf { showFellowship },
+                "Settings: your stride, backups, notifications and starting again.",
             ).joinToString("\n"),
         )
         Section(
