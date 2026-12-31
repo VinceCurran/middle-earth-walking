@@ -68,8 +68,23 @@ data class FellowshipState(
     val membership: Membership? = null,
     val walkers: List<Walker>? = null,
     val busy: Boolean = false,
-    val problem: String? = null,
+    val problem: Problem? = null,
 )
+
+/** What to tell the walker. [detail] says what failed, for a screenshot. [blocked] is whether the phone's settings may be why. */
+data class Problem(val text: String, val detail: String? = null, val blocked: Boolean = false)
+
+fun describe(e: Exception): Problem = when (e) {
+    is NoSuchFellowship -> Problem("No fellowship has that code. Check it and try again.")
+    is ApiException -> Problem("The fellowship's server turned that down. Try again later.", "HTTP ${e.status}")
+    is Unreachable -> Problem(
+        "This app couldn't get online. If your other apps can, check that this one is allowed to use the network, " +
+            "and that a VPN, ad blocker or private DNS isn't blocking it.",
+        "${e.cause?.javaClass?.simpleName}, ${e.host}",
+        blocked = true,
+    )
+    else -> Problem("Something went wrong in the app. Try again.", e.javaClass.simpleName)
+}
 
 class FellowshipViewModel(app: Application) : AndroidViewModel(app) {
     /** False in a build with no Firebase project, which leaves fellowships out of the app. */
@@ -130,12 +145,7 @@ class FellowshipViewModel(app: Application) : AndroidViewModel(app) {
                     throw e
                 } catch (e: Exception) {
                     Log.w("FellowshipViewModel", "Could not reach the fellowship", e)
-                    val problem = when (e) {
-                        is NoSuchFellowship -> "No fellowship has that code. Check it and try again."
-                        is ApiException -> "The fellowship's server turned that down. Try again later."
-                        else -> "Couldn't reach your fellowship. Check your connection and try again."
-                    }
-                    status.value.copy(busy = false, problem = problem)
+                    status.value.copy(busy = false, problem = describe(e))
                 }
             }
         }

@@ -1,6 +1,8 @@
 package com.vincecurran.middleearthwalking
 
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,10 +59,11 @@ fun FellowshipScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        state.problem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+        state.problem?.let { item { ProblemNote(it) } }
         val membership = state.membership
         if (membership == null) {
-            item { SetOutTogether(state.busy, onCreate, onJoin) }
+            // The key holds on to what was typed when the items above come and go.
+            item(key = "set out") { SetOutTogether(state.busy, onCreate, onJoin) }
         } else {
             item { Invitation(membership) }
             items(everyone(membership, me, state.walkers.orEmpty()), key = { it.id }) { WalkerRow(it, me.progress, me.settings.units) }
@@ -73,6 +76,23 @@ fun FellowshipScreen(
                     Leave(state.busy, onLeave)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ProblemNote(problem: Problem) {
+    val context = LocalContext.current
+    Column {
+        Text(problem.text, color = MaterialTheme.colorScheme.error)
+        problem.detail?.let {
+            Text("Details: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (problem.blocked) {
+            TextButton({
+                val app = Uri.fromParts("package", context.packageName, null)
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app))
+            }) { Text("Open this app's phone settings") }
         }
     }
 }

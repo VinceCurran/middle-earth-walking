@@ -30,6 +30,9 @@ class NoSuchFellowship : Exception("No fellowship has that code")
 
 class ApiException(val status: Int, body: String) : IOException("HTTP $status: $body")
 
+/** The phone got no answer from [host]. */
+class Unreachable(val host: String, cause: Exception) : IOException("No answer from $host", cause)
+
 /** Where the group's data lives. The key names the Firebase project and is not a secret: firestore.rules guards the data. */
 data class Backend(
     val projectId: String,
@@ -195,6 +198,13 @@ class FellowshipApi(private val backend: Backend, private val identity: Identity
                 throw ApiException(status, connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty())
             }
             JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        } catch (e: ApiException) {
+            throw e
+        } catch (e: IOException) {
+            throw Unreachable(connection.url.host, e)
+        } catch (e: SecurityException) {
+            // Android's answer when the app isn't allowed to use the network.
+            throw Unreachable(connection.url.host, e)
         } finally {
             connection.disconnect()
         }
