@@ -8,7 +8,7 @@ It shows how far along the route you are, the last place you reached and how far
 
 The app also shows where each member was after the same number of days, and how many miles ahead or behind you they are. On day 30 of your walk you see them 30 days after Frodo left Bag End. If your route starts later, at Bree or Rivendell, the count starts on the day that route's walkers left.
 
-Dates come from the Tale of Years, as listed on Tolkien Gateway for [3018](https://tolkiengateway.net/wiki/Third_Age_3018) and [3019](https://tolkiengateway.net/wiki/Third_Age_3019). Between dated places the app assumes a steady pace. Gaps are measured in miles from Bag End along each member's own road.
+Dates come from the Tale of Years, as listed on Tolkien Gateway for [3018](https://tolkiengateway.net/wiki/Third_Age_3018) and [3019](https://tolkiengateway.net/wiki/Third_Age_3019). Each evening they are where the book has them stop for the night, by the same walk logs as the stops below, and they cover the ground between in daylight, as your phone's clock goes from sunrise to sunset for that date in the story. That is about 6 to 6 in September and 8 to 4 in late December. Where the logs and the Tale of Years leave a day out, mostly on Aragorn's and Merry's rides, the app assumes a steady pace. Gaps are measured in miles from Bag End along each member's own road.
 
 ## Stops
 

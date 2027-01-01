@@ -90,6 +90,6 @@ object BlackRiders {
 
     private val bands = listOf(shireBand, roadBand, afterTheFord, witchKing, winged)
 
-    /** Everyone still abroad on [day]. Empty once the quest is over. */
-    fun on(day: Int): List<Character> = bands.mapNotNull { it.on(day) }
+    /** Everyone still abroad at [time]. Empty once the quest is over. */
+    fun on(time: StoryTime): List<Character> = bands.mapNotNull { it.on(time) }
 }

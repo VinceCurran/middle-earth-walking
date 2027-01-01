@@ -37,7 +37,7 @@ class PlacesTest {
 
     @Test
     fun `companions who are together share a spot on the map`() {
-        val spots = Routes.all.map { it.whereabouts(jan(5))!!.point }
+        val spots = Routes.all.map { it.whereabouts(StoryTime.evening(jan(5)))!!.point }
         spots.forEach { assertEquals(0f, it.distanceTo(spots.first()), 0.01f) }
     }
 }

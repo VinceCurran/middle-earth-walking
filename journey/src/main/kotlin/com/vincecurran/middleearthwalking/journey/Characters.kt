@@ -8,31 +8,39 @@ data class Character(val name: String, val side: Side, val point: MapPoint, val 
 /** The last day of a sighting that never ends. */
 private const val EVER_AFTER = Int.MAX_VALUE
 
-/** At [at] from day [from] to day [until]. [note] holds until the next sighting. */
-internal class Sighting(val from: Int, val at: (day: Int) -> MapPoint, val note: String, val until: Int = from) {
-    constructor(from: Int, at: MapPoint, note: String, until: Int = from) : this(from, { at }, note, until)
+/**
+ * At [point] from the evening of day [from] to the evening of day [until], or walking with the members of the Fellowship
+ * on [with]. [note] holds from the morning of [from] until the next sighting.
+ */
+internal class Sighting private constructor(
+    val from: Int, private val point: MapPoint?, val with: Route?, val note: String, val until: Int,
+) {
+    constructor(from: Int, at: MapPoint, note: String, until: Int = from) : this(from, at, null, note, until)
+    constructor(from: Int, with: Route, note: String, until: Int = from) : this(from, null, with, note, until)
 
-    /** Walking with a member of the Fellowship. */
-    constructor(from: Int, with: Route, note: String, until: Int = from) :
-        this(from, { day -> checkNotNull(with.whereabouts(day)).point }, note, until)
+    fun at(daysDone: Double): MapPoint = point ?: checkNotNull(with).run { pointAt(kmAt(daysDone)) }
 }
 
-/** Dated [sightings] of one character or group. Between two sightings they are drawn moving steadily. */
+/** Dated [sightings] of one character or group. Between two sightings they are drawn moving steadily, in daylight. */
 internal class Track(val name: String, val side: Side, val sightings: List<Sighting>) {
     constructor(name: String, side: Side, vararg sightings: Sighting) : this(name, side, sightings.toList())
 
-    /** Null before the first sighting and after the last. */
-    fun on(day: Int): Character? {
-        if (day < sightings.first().from || day > sightings.last().until) return null
-        val now = sightings.last { it.from <= day }
-        val next = sightings.getOrNull(sightings.indexOf(now) + 1)
-        val point = if (next == null || day <= now.until) now.at(day) else {
-            val part = (day - now.until).toFloat() / (next.from - now.until)
-            val left = now.at(now.until)
-            val bound = next.at(next.from)
-            MapPoint(left.x + (bound.x - left.x) * part, left.y + (bound.y - left.y) * part)
-        }
-        return Character(name, side, point, now.note)
+    /** Null before the day of the first sighting and after that of the last. */
+    fun on(time: StoryTime): Character? {
+        if (time.day < sightings.first().from || time.day > sightings.last().until) return null
+        return Character(name, side, pointAt(time.daysDone), sightings.last { it.from <= time.day }.note)
+    }
+
+    private fun pointAt(daysDone: Double): MapPoint {
+        val here = sightings.lastOrNull { it.from <= daysDone } ?: return sightings.first().let { it.at(it.from.toDouble()) }
+        val next = sightings.getOrNull(sightings.indexOf(here) + 1)
+        if (next == null || daysDone <= here.until) return here.at(daysDone)
+        val left = here.at(here.until.toDouble())
+        // Setting out with the Fellowship from where they all are, so along the same road.
+        if (next.with != null && next.at(here.until.toDouble()) == left) return next.at(daysDone)
+        val part = ((daysDone - here.until) / (next.from - here.until)).toFloat()
+        val bound = next.at(next.from.toDouble())
+        return MapPoint(left.x + (bound.x - left.x) * part, left.y + (bound.y - left.y) * part)
     }
 }
 
@@ -321,5 +329,5 @@ object Characters {
     internal val tracks = listOf(gandalf) + companions + friends + foes
 
     /** Everyone but the Black Riders and the members of the Fellowship on their way, on [day]. Gandalf comes first. */
-    fun on(day: Int): List<Character> = tracks.mapNotNull { it.on(day) }
+    fun on(time: StoryTime): List<Character> = tracks.mapNotNull { it.on(time) }
 }

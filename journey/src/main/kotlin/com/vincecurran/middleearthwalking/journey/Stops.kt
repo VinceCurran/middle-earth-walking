@@ -4,21 +4,30 @@ package com.vincecurran.middleearthwalking.journey
  * The stops along one leg of a route. [from] and [to] are the ends of the leg on the scale that the
  * stops' miles are given in. That scale is stretched to fit the leg's own length.
  */
-internal class Stretch(val from: Double, val to: Double, val stops: List<Mark>) {
+internal class Stretch(val from: Double, val to: Double, val stops: List<Mark>, val nights: List<Night>) {
+    /** The walkers ended [day] at [mile]. */
+    class Night(val mile: Double, val day: Int)
+
     class Mark(val mile: Double, val name: String, val note: String, val at: MapPoint?)
 
     class Builder {
         val marks = mutableListOf<Mark>()
+        val nights = mutableListOf<Night>()
 
         /** [at] pins the stop to a spot on the map, and the road is drawn through it. */
         fun at(mile: Number, name: String, note: String, at: MapPoint? = null) {
             marks += Mark(mile.toDouble(), name, note, at)
         }
+
+        /** Where the walkers ended the day [from], and every day after it up to [until]. */
+        fun night(mile: Number, from: Int, until: Int = from) {
+            (from..until).mapTo(nights) { Night(mile.toDouble(), it) }
+        }
     }
 }
 
 private fun stretch(from: Number, to: Number, stops: Stretch.Builder.() -> Unit) =
-    Stretch(from.toDouble(), to.toDouble(), Stretch.Builder().apply(stops).marks)
+    Stretch.Builder().apply(stops).let { Stretch(from.toDouble(), to.toDouble(), it.marks, it.nights) }
 
 /**
  * The smaller stops between the main places, told in our own words.
@@ -26,6 +35,10 @@ private fun stretch(from: Number, to: Number, stops: Stretch.Builder.() -> Unit)
  * Miles follow the walk logs at https://visibleprocrastinations.wordpress.com/2018/01/25/the-walk-to-rivendell-bag-end-to-rivendell-458-miles/
  * and its later parts. No log was found for [pathsOfTheDead], [withTheRohirrim] and [toTheBlackGate], so the
  * stops there are in the book's order at distances set by eye.
+ *
+ * Nights follow the same logs and the Tale of Years, which wins where they differ. Where the walkers slept by day and
+ * walked by night, as they did south of Rivendell, a night is where they were at the end of the day. Dates with
+ * nothing to go on have no night, and the walkers then keep a steady pace across the gap.
  */
 internal object Stops {
     val toBucklebury = stretch(0, 70) {
@@ -36,6 +49,9 @@ internal object Stops {
         at(46, "Woody End", "Gildor's Elves share their food, their songs and a warning.", Places.woodyEnd)
         at(54, "Oak wood", "Lunch in the rain, with a long wailing cry on the wind.")
         at(63, "Farmer Maggot's house", "Mushrooms, beer and a wagon ride from a brave farmer.")
+
+        night(18, sep(23))
+        night(46, sep(24))
     }
 
     val toBree = stretch(70, 135) {
@@ -47,6 +63,10 @@ internal object Stops {
         at(115, "Barrow-downs", "Fog, a standing stone and a cold hand in the dark.", Places.barrowDowns)
         at(123, "Old dike", "The edge of a kingdom long gone. Tom turns for home soon after.")
         at(131, "Great East Road", "A real road at last, and the lights of Bree ahead.")
+
+        night(73, sep(25))
+        night(98, sep(26), sep(27))
+        night(115, sep(28))
     }
 
     val toWeathertop = stretch(135, 240) {
@@ -58,6 +78,13 @@ internal object Stops {
         at(194, "Eastern marshes", "Flashes light the sky far off: Gandalf is fighting on Weathertop.")
         at(211, "Alder stream", "Dry ground, a stream and a camp under the alders.")
         at(229, "Weather Hills", "An old path runs along the ridge, hidden from the road.")
+
+        night(147, sep(30))
+        night(163, oct(1))
+        night(179, oct(2))
+        night(194, oct(3))
+        night(211, oct(4))
+        night(229, oct(5))
     }
 
     val toRivendell = stretch(240, 458) {
@@ -77,6 +104,17 @@ internal object Stops {
         at(432, "Roadside rest", "A mouthful of Glorfindel's cordial, and tired legs feel new.")
         at(440, "Bend towards the Bruinen", "The last camp before the river. The Riders are close.")
         at(450, "Ford of Bruinen", "Nine Riders at the water's edge, and the river rises against them.")
+
+        night(260, oct(7))
+        night(279, oct(8))
+        night(298, oct(9))
+        night(317, oct(10))
+        night(355, oct(12))
+        night(362, oct(13))
+        night(380, oct(16))
+        night(386, oct(17))
+        night(405, oct(18))
+        night(440, oct(19))
     }
 
     val toMoria = stretch(0, 340) {
@@ -103,6 +141,27 @@ internal object Stops {
         at(306, "Back down the mountain", "Beaten, cold and out of roads. Gandalf suggests a dark one.")
         at(320, "Ring of stones", "Wargs come by night, and Gandalf sets the hill alight.")
         at(330, "Sirannon", "The Gate-stream should be running here. It is almost dry.")
+
+        night(0, dec(25))
+        night(22, dec(26))
+        night(37, dec(27))
+        night(52, dec(28))
+        night(67, dec(29))
+        night(82, dec(30))
+        night(97, dec(30) + 1)
+        night(112, dec(30) + 2)
+        night(127, jan(1))
+        night(142, jan(2))
+        night(157, jan(3))
+        night(172, jan(4))
+        night(187, jan(5))
+        night(202, jan(6))
+        night(217, jan(7))
+        night(232, jan(8))
+        night(250, jan(9))
+        night(267, jan(10))
+        night(284, jan(11))
+        night(320, jan(12))
     }
 
     val toLothlorien = stretch(340, 462) {
@@ -120,6 +179,11 @@ internal object Stops {
         at(436, "Forest path", "Word comes from the Lady: they may walk with eyes open.")
         at(448, "Cerin Amroth", "A green hill of gold and white flowers. Aragorn remembers another day here.")
         at(456, "Lantern light", "Lamps go up in the trees as the city comes near.")
+
+        night(360, jan(13))
+        night(380, jan(14))
+        night(398, jan(15))
+        night(430, jan(16))
     }
 
     val toAmonHen = stretch(0, 389) {
@@ -148,6 +212,15 @@ internal object Stops {
         at(360, "The ravine", "Cliffs close in, and the river picks up speed.")
         at(368, "The Argonath", "Two stone kings, each with a hand raised. Aragorn sits up straight.")
         at(378, "Nen Hithoel", "A long, still lake with three hills at the far end.")
+
+        night(31, feb(16))
+        night(67, feb(17))
+        night(103, feb(18))
+        night(163, feb(19))
+        night(235, feb(21))
+        night(285, feb(22))
+        night(347, feb(23))
+        night(349, feb(24))
     }
 
     val toDeadMarshes = stretch(0, 112) {
@@ -163,6 +236,12 @@ internal object Stops {
         at(84, "Gully camp", "Sam means to stay awake and watch. He doesn't.")
         at(94, "Muddy creek", "Gollum finds the path. The hobbits find the mud.")
         at(102, "Edge of the bog", "Mist, black water and one narrow way in.")
+
+        night(10, feb(26))
+        night(30, feb(27))
+        night(50, feb(28))
+        night(74, feb(29))
+        night(84, feb(30))
     }
 
     val toMinasMorgul = stretch(112, 284.5) {
@@ -184,6 +263,15 @@ internal object Stops {
         at(268, "Sight of the Morgul Vale", "The trees end, and a dark valley opens to the east.")
         at(278, "Thorn camp", "Day comes without a sunrise. Darkness is spreading from Mordor.")
         at(281, "The Cross-roads", "A fallen stone king wears a new crown of flowers, in one last ray of sun.", Places.crossRoads)
+
+        night(124, mar(2))
+        night(139, mar(3))
+        night(154, mar(4))
+        night(166, mar(5))
+        night(190, mar(6))
+        night(224, mar(7))
+        night(246, mar(8))
+        night(268, mar(9))
     }
 
     val toCirithUngol = stretch(284.5, 304) {
@@ -191,6 +279,8 @@ internal object Stops {
         at(290, "The Winding Stair", "Sam wonders if anyone will tell their story one day.")
         at(291, "Shelob's tunnel", "A smell from the dark, and webs across the way.")
         at(303, "The pass", "Sam fights with Sting and starlight, then makes the hardest choice.")
+
+        night(290, mar(11))
     }
 
     val toMountDoom = stretch(304, 470) {
@@ -211,6 +301,17 @@ internal object Stops {
         at(456, "No water", "Frodo can no longer picture the taste of food or the sound of trees.")
         at(466, "Foot of the Mountain", "Sam can't carry the Ring, but he can carry Frodo.")
         at(469, "Sauron's Road", "The door is just ahead, and Gollum isn't finished.")
+
+        night(319, mar(15))
+        night(346, mar(16))
+        night(371, mar(17))
+        night(391, mar(18))
+        night(401, mar(19))
+        night(416, mar(20))
+        night(431, mar(21))
+        night(446, mar(22))
+        night(456, mar(23))
+        night(466, mar(24))
     }
 
     val theHunt = stretch(0, 470) {
@@ -246,6 +347,16 @@ internal object Stops {
         at(439, "Fords of Isen", "A mound ringed with spears, for the men who held the crossing.", Places.fordsOfIsen)
         at(454, "Riverside camp", "The river runs dry in the night, then comes back with a rush.")
         at(466, "Pillar of the White Hand", "The nails on the hand are red.")
+
+        night(12, feb(26))
+        night(63, feb(27))
+        night(99, feb(28))
+        night(135, feb(29))
+        night(165, feb(30))
+        night(270, mar(1))
+        night(332, mar(2))
+        night(414, mar(3))
+        night(454, mar(4))
     }
 
     val carriedByOrcs = stretch(0, 355) {
@@ -274,6 +385,12 @@ internal object Stops {
         at(310, "The last march", "Marching songs and drums. The Ents have made up their minds.")
         at(326, "Hilltop above Isengard", "Night falls, and the wood behind them seems to be walking.")
         at(340, "Wizard's Vale", "Saruman's valley, once green, now all stumps and smoke.")
+
+        night(27, feb(26))
+        night(111, feb(27))
+        night(165, feb(28))
+        night(270, feb(29))
+        night(295, feb(30), mar(1))
     }
 
     val pathsOfTheDead = stretch(0, 786) {
@@ -320,6 +437,14 @@ internal object Stops {
         at(735, "Midnight wind", "A fresh wind from the sea fills the black sails.")
         at(754, "South of the city", "The dark begins to break up overhead.")
         at(772, "Harlond", "The banner opens: a white tree and seven stars, in the sun.")
+
+        night(16, mar(5))
+        night(305, mar(7))
+        night(381, mar(8))
+        night(436, mar(9))
+        night(474, mar(10))
+        night(530, mar(11))
+        night(660, mar(13))
     }
 
     val withGandalf = stretch(0, 517) {
@@ -355,6 +480,11 @@ internal object Stops {
         at(478, "Amon Dîn", "The nearest beacon to the city.")
         at(490, "Grey Wood", "Mist between the trees, and the night almost over.")
         at(507, "Rammas Echor", "Men are mending the outer wall. Gandalf doubts it will hold.")
+
+        night(17, mar(5))
+        night(157, mar(6))
+        night(277, mar(7))
+        night(397, mar(8))
     }
 
     val withTheRohirrim = stretch(0, 578) {
@@ -392,6 +522,13 @@ internal object Stops {
         at(545, "Grey Wood", "The wind changes. The Wild Men feel it first.")
         at(560, "Broken wall", "Théoden blows a horn so hard that it bursts.")
         at(572, "Pelennor Fields", "Merry and Éowyn face the Witch-king, and he isn't ready for either.")
+
+        night(16, mar(5))
+        night(245, mar(9))
+        night(290, mar(10))
+        night(429, mar(12))
+        night(498, mar(13))
+        night(545, mar(14))
     }
 
     val toTheBlackGate = stretch(0, 138) {
@@ -404,5 +541,11 @@ internal object Stops {
         at(94, "Failed ambush", "Orcs try the rocks where Faramir once caught the Southrons.")
         at(110, "Edge of the waste", "Some can't go on. Aragorn gives them another task, not shame.")
         at(125, "Slag heaps", "The last camp, with wolves howling round it.")
+
+        night(21, mar(18))
+        night(33, mar(19))
+        night(94, mar(21))
+        night(110, mar(23))
+        night(125, mar(24))
     }
 }

@@ -9,7 +9,9 @@ import androidx.lifecycle.viewModelScope
 import com.vincecurran.middleearthwalking.journey.Companion
 import com.vincecurran.middleearthwalking.journey.Progress
 import com.vincecurran.middleearthwalking.journey.Route
+import com.vincecurran.middleearthwalking.journey.StoryTime
 import com.vincecurran.middleearthwalking.journey.compare
+import com.vincecurran.middleearthwalking.journey.storyDay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -50,6 +53,8 @@ sealed interface UiState {
         val steps: Long,
         val stepsToday: Long,
         val daysWalking: Int,
+        /** How far the story has got on the walker's day, by the phone's clock. */
+        val storyTime: StoryTime,
         val companions: List<Companion>,
         val alerts: Alerts = Alerts.OFF,
         /** False if Health Connect has no steps at all for the last day, which suggests that nothing is counting them. */
@@ -96,9 +101,13 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
         val steps = if (r.from == s.countFrom) r.sinceStart else 0
         val progress = s.progress(steps)
         val zone = ZoneId.systemDefault()
-        val setOut = s.startedAt?.atZone(zone)?.toLocalDate() ?: LocalDate.now(zone)
-        val days = ChronoUnit.DAYS.between(setOut, LocalDate.now(zone)).toInt().coerceAtLeast(0)
-        return UiState.Walking(s, progress, steps, r.today, days, compare(progress, days), r.alerts, r.counting, r.widgetBlocked)
+        val now = LocalDateTime.now(zone)
+        val setOut = s.startedAt?.atZone(zone)?.toLocalDate() ?: now.toLocalDate()
+        val days = ChronoUnit.DAYS.between(setOut, now.toLocalDate()).toInt().coerceAtLeast(0)
+        val time = StoryTime(storyDay(s.route, days), now.toLocalTime())
+        return UiState.Walking(
+            s, progress, steps, r.today, days, time, compare(progress, time), r.alerts, r.counting, r.widgetBlocked,
+        )
     }
 
     fun refresh() {

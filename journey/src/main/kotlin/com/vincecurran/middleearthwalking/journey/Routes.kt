@@ -23,6 +23,9 @@ data class Waypoint(
  */
 data class Stop(val name: String, val km: Double, val note: String, val main: Boolean, val at: MapPoint?)
 
+/** The walkers ended [day] at [km] from the start of their route. */
+data class Camp(val day: Int, val km: Double)
+
 /** [kmFromBagEnd] is how far along the road from Bag End the route starts. */
 data class Route(
     val id: String,
@@ -31,6 +34,8 @@ data class Route(
     val waypoints: List<Waypoint>,
     /** Every place and stop, in walking order. */
     val stops: List<Stop>,
+    /** Where the walkers ended each day, in date order, from the evening before they set out. Some days are missing. */
+    val camps: List<Camp>,
 ) {
     val start get() = waypoints.first()
     val end get() = waypoints.last()
@@ -128,17 +133,23 @@ object Routes {
         var walked = 0.0
         val waypoints = mutableListOf(Waypoint(start, 0.0, leaves, leaves, note, at))
         val stops = mutableListOf(Stop(start, 0.0, note, main = true, at))
+        // A night on the next leg replaces one at the place where it starts.
+        val camps = sortedMapOf(leaves - 1 to 0.0)
         legs.forEach { leg ->
             val stretch = leg.stretch
+            stretch.nights.forEach {
+                camps[it.day] = walked + leg.km * (it.mile - stretch.from) / (stretch.to - stretch.from)
+            }
             stretch.stops.mapTo(stops) {
                 val km = walked + leg.km * (it.mile - stretch.from) / (stretch.to - stretch.from)
                 Stop(it.name, km, it.note, main = false, it.at)
             }
             walked += leg.km
+            (leg.arrives..maxOf(leg.arrives, leg.leaves - 1)).forEach { camps[it] = walked }
             waypoints += Waypoint(leg.to, walked, leg.arrives, leg.leaves, leg.note, leg.at)
             stops += Stop(leg.to, walked, leg.note, main = true, leg.at)
         }
-        return Route(id, walkers, kmFromBagEnd, waypoints, stops)
+        return Route(id, walkers, kmFromBagEnd, waypoints, stops, camps.map { (day, km) -> Camp(day, km) })
     }
 
     val frodoAndSam = route(

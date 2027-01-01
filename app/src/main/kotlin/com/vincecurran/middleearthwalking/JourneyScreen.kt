@@ -62,7 +62,6 @@ import com.vincecurran.middleearthwalking.journey.Routes
 import com.vincecurran.middleearthwalking.journey.Side
 import com.vincecurran.middleearthwalking.journey.Stop
 import com.vincecurran.middleearthwalking.journey.point
-import com.vincecurran.middleearthwalking.journey.storyDay
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -143,9 +142,9 @@ fun JourneyScreen(
                             state.progress,
                             state.companions,
                             friends,
-                            storyDay(state.settings.route, state.daysWalking).let { Characters.on(it) + BlackRiders.on(it) },
+                            Characters.on(state.storyTime) + BlackRiders.on(state.storyTime),
                         )
-                        Tab.STORY -> StoryScreen(storyDay(state.settings.route, state.daysWalking))
+                        Tab.STORY -> StoryScreen(state.storyTime.day)
                         Tab.FELLOWSHIP -> fellowship?.invoke(state)
                         Tab.SETTINGS -> SettingsScreen(
                             state, fellowship != null, onAlerts, onAllowWidget, onStepsPerMile, onHeight, onUnits, onEnterProgress,
@@ -319,8 +318,7 @@ internal fun place(companion: Companion): String {
 /** They have no road of their own to measure along, so this gives the straight line from the player. */
 @Composable
 private fun GandalfAndRiders(state: UiState.Walking) {
-    val day = storyDay(state.settings.route, state.daysWalking)
-    val riders = BlackRiders.on(day)
+    val riders = BlackRiders.on(state.storyTime)
     val you = state.progress.point
     Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column {
@@ -335,7 +333,7 @@ private fun GandalfAndRiders(state: UiState.Walking) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        (Characters.on(day).filter { it.side == Side.GANDALF } + riders).forEach {
+        (Characters.on(state.storyTime).filter { it.side == Side.GANDALF } + riders).forEach {
             PersonRow(it.name, it.note, away(you, it.point, state.settings.units))
         }
         if (riders.isEmpty()) PersonRow("The Black Riders", "They are gone for good.", null)
