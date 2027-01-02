@@ -36,6 +36,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -114,8 +115,9 @@ fun JourneyScreen(
     fellowship: (@Composable (UiState.Walking) -> Unit)? = null,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.JOURNEY) }
+    var showDays by rememberSaveable { mutableStateOf(false) }
     Scaffold(
-        bottomBar = { if (state is UiState.Walking) TabBar(tab, showFellowship = fellowship != null) { tab = it } },
+        bottomBar = { if (state is UiState.Walking) TabBar(tab, showFellowship = fellowship != null) { tab = it; showDays = false } },
     ) { insets ->
         when (state) {
             UiState.Loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
@@ -134,10 +136,10 @@ fun JourneyScreen(
             )
             UiState.ReadFailed -> Message(insets, "Your steps couldn't be read just now.", "Try again", onRetry)
             is UiState.Walking -> Column(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
-                if (tab != Tab.SETTINGS && tab != Tab.ABOUT) RoutePicker(state.settings.route, onChooseRoute)
+                if (tab != Tab.SETTINGS && tab != Tab.ABOUT && !showDays) RoutePicker(state.settings.route, onChooseRoute)
                 Box(Modifier.weight(1f)) {
                     when (tab) {
-                        Tab.JOURNEY -> Journey(state, friends)
+                        Tab.JOURNEY -> if (showDays) DaysScreen(state) { showDays = false } else Journey(state, friends) { showDays = true }
                         Tab.MAP -> JourneyMap(
                             state.progress,
                             state.companions,
@@ -186,7 +188,7 @@ private fun Message(insets: PaddingValues, text: String, action: String, onActio
 }
 
 @Composable
-private fun Journey(state: UiState.Walking, friends: List<Walker>) {
+private fun Journey(state: UiState.Walking, friends: List<Walker>, onShowDays: () -> Unit) {
     val progress = state.progress
     val route = progress.route
     // The stretch being walked starts open. Opening or closing others lasts until the walker reaches the next place.
@@ -195,7 +197,7 @@ private fun Journey(state: UiState.Walking, friends: List<Walker>) {
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp),
     ) {
-        item { ProgressCard(state) }
+        item { ProgressCard(state, onShowDays) }
         if (!state.counting) item { NoStepsCard(inOwnerProfile(LocalContext.current)) }
         if (friends.isNotEmpty()) item { Friends(friends, state) }
         item { Fellowship(state) }
@@ -231,7 +233,7 @@ private fun RoutePicker(selected: Route, onChoose: (Route) -> Unit) {
 }
 
 @Composable
-private fun ProgressCard(state: UiState.Walking) {
+private fun ProgressCard(state: UiState.Walking, onShowDays: () -> Unit) {
     val progress = state.progress
     val next = progress.nextStop
     val units = state.settings.units
@@ -259,16 +261,24 @@ private fun ProgressCard(state: UiState.Walking) {
                 val day = it.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
                 Text("Set out on $day", style = MaterialTheme.typography.bodySmall)
             }
+            TextButton(onShowDays, contentPadding = PaddingValues(0.dp)) { Text("See each day") }
         }
     }
 }
 
-/** The people in the walker's own group, from the furthest along. */
+/** The people in the walker's own group, from the one who has walked furthest. */
 @Composable
 private fun Friends(friends: List<Walker>, state: UiState.Walking) {
     Column(Modifier.padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Your friends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-        friends.sortedByDescending { it.kmFromBagEnd }.forEach {
+        Column {
+            Text("Your friends", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Ahead or behind by how far each of you has walked",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        friends.sortedByDescending { it.km }.forEach {
             PersonRow(it.name, news(it), gap(it.kmAheadOf(state.progress), state.settings.units))
         }
     }
@@ -291,7 +301,7 @@ private fun CompanionRow(companion: Companion, units: Units) =
     PersonRow(companion.route.walkers, place(companion), companion.kmAhead?.let { gap(it, units) })
 
 @Composable
-private fun PersonRow(name: String, note: String, distance: String?) {
+internal fun PersonRow(name: String, note: String, distance: String?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleMedium)

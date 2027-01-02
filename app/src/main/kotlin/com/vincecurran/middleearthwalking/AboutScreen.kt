@@ -56,7 +56,7 @@ fun AboutScreen(units: Units, showFellowship: Boolean) {
         Section(
             "The tabs",
             listOfNotNull(
-                "Journey: how far you have come, and the next stop.",
+                "Journey: how far you have come, in all and day by day, and the next stop.",
                 "Map: where you and everyone else are.",
                 "Story: what happens in the tale today.",
                 "Fellowship: walk together with friends.".takeIf { showFellowship },

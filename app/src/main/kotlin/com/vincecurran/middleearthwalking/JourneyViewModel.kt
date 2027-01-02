@@ -61,6 +61,8 @@ sealed interface UiState {
         val counting: Boolean = true,
         /** Whether there is a widget that can't read steps while the app is closed, though this phone would allow it. */
         val widgetBlocked: Boolean = false,
+        /** The steps behind [steps], from the first day to today, or null if they couldn't be read. */
+        val days: List<DaySteps>? = emptyList(),
     ) : UiState
 }
 
@@ -77,6 +79,7 @@ private sealed interface Reading {
         val alerts: Alerts,
         val counting: Boolean,
         val widgetBlocked: Boolean,
+        val days: List<DaySteps>?,
     ) : Reading
 }
 
@@ -107,6 +110,7 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
         val time = StoryTime(storyDay(s.route, days), now.toLocalTime())
         return UiState.Walking(
             s, progress, steps, r.today, days, time, compare(progress, time), r.alerts, r.counting, r.widgetBlocked,
+            days = if (r.from == s.countFrom) r.days else emptyList(),
         )
     }
 
@@ -143,7 +147,18 @@ class JourneyViewModel(app: Application) : AndroidViewModel(app) {
             checkAlerts(now.alerts),
             counting = latest.stepsToday > 0 || steps.stepsSince(latest.at.minus(1, ChronoUnit.DAYS), latest.at) > 0,
             widgetBlocked = JourneyWidget.placed(getApplication()) && steps.backgroundPossible && !steps.canReadInBackground(),
+            days = readDays(from, latest.at),
         )
+    }
+
+    /** The journey works without the days, so a phone that can't give them still shows everything else. */
+    private suspend fun readDays(from: Instant, now: Instant): List<DaySteps>? = try {
+        steps.stepsByDay(from, now)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("JourneyViewModel", "Could not read the days", e)
+        null
     }
 
     /** Starts or stops the background checks to match what the walker wants and has allowed. */

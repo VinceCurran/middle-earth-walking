@@ -232,7 +232,7 @@ private fun WhoIsWhere(
             }
             LazyColumn(Modifier.heightIn(max = maxHeight)) {
                 val (main, others) = characters.partition { it.side == Side.GANDALF || it.side == Side.RIDER }
-                items(friends.sortedByDescending { it.kmFromBagEnd }, key = { it.id }) { PersonRow(it.name, news(it)) { onFind(it.progress.point) } }
+                items(friends.sortedByDescending { it.km }, key = { it.id }) { PersonRow(it.name, news(it)) { onFind(it.progress.point) } }
                 items(main) { PersonRow(it.name, it.note) { onFind(it.point) } }
                 if (open) {
                     items(abroad) { member ->

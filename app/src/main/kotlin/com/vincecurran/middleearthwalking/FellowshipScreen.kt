@@ -97,10 +97,10 @@ private fun ProblemNote(problem: Problem) {
     }
 }
 
-/** The player among the others, from the furthest along. */
+/** The player among the others, from the one who has walked furthest. */
 private fun everyone(membership: Membership, me: UiState.Walking, others: List<Walker>): List<Walker> {
     val player = Walker(PLAYER, membership.me, me.settings.route.id, me.progress.km, me.daysWalking, Instant.now())
-    return (others + player).sortedByDescending { it.kmFromBagEnd }
+    return (others + player).sortedByDescending { it.km }
 }
 
 private const val PLAYER = "player"
@@ -110,13 +110,11 @@ val Walker.progress: Progress get() = Progress(Routes.byId(routeId), km)
 /** The day they began, going by this phone's calendar. */
 val Walker.setOut: LocalDate get() = updatedAt.atZone(ZoneId.systemDefault()).toLocalDate().minusDays(day.toLong())
 
-private val Progress.kmFromBagEnd: Double get() = route.kmFromBagEnd + km
-
-/** How far they are along their own road from Bag End. */
-val Walker.kmFromBagEnd: Double get() = progress.kmFromBagEnd
-
-/** How far ahead of [me] they are along their own road from Bag End. Negative if they are behind. */
-fun Walker.kmAheadOf(me: Progress): Double = kmFromBagEnd - me.kmFromBagEnd
+/**
+ * How much further than [me] they have walked. Negative if they have walked less.
+ * Some roads start well beyond Bag End, and nobody should get that stretch for free.
+ */
+fun Walker.kmAheadOf(me: Progress): Double = progress.km - me.km
 
 /** Where a friend is, and how old that news is, since it only changes when they open the app. */
 fun news(friend: Walker): String = "${place(friend.progress)}, updated ${ago(friend)}"
@@ -197,7 +195,7 @@ private fun WalkerRow(walker: Walker, me: Progress, units: Units) {
             Text(if (isPlayer) "${walker.name} (you)" else walker.name, style = MaterialTheme.typography.titleMedium)
             Text(place(progress), style = MaterialTheme.typography.bodyMedium, color = quiet)
             // Enough for a friend to carry on by hand if they lose their phone.
-            Text("Day ${walker.day}, ${units.mark(progress.km)}", style = MaterialTheme.typography.bodySmall, color = quiet)
+            Text("Day ${walker.day}, ${units.of(progress.km)} walked", style = MaterialTheme.typography.bodySmall, color = quiet)
             if (!isPlayer) {
                 Text(
                     "Set out on ${mediumDate(walker.setOut)}, updated ${ago(walker)}",

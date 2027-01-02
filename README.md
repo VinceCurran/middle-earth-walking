@@ -10,6 +10,10 @@ The app also shows where each member was after the same number of days, and how 
 
 Dates come from the Tale of Years, as listed on Tolkien Gateway for [3018](https://tolkiengateway.net/wiki/Third_Age_3018) and [3019](https://tolkiengateway.net/wiki/Third_Age_3019). Each evening they are where the book has them stop for the night, by the same walk logs as the stops below, and they cover the ground between in daylight, as your phone's clock goes from sunrise to sunset for that date in the story. That is about 6 to 6 in September and 8 to 4 in late December. Where the logs and the Tale of Years leave a day out, mostly on Aragorn's and Merry's rides, the app assumes a steady pace. Gaps are measured in miles from Bag End along each member's own road.
 
+## Day by day
+
+Tap **See each day** on the Journey tab for a record of each day since you set out: your steps, how far they took you and where you got to. It is read from Health Connect each time, with your stride as it is now. Miles you entered by hand or restored from a backup are on one line at the end, because the app can't tell which days they belong to.
+
 ## Stops
 
 Between the main places are smaller stops, never more than 25 miles apart, each with a line about what happens there. The Journey tab shows the next one and opens the stretch you are walking. Tap any main place to open or close the stops beyond it.
@@ -65,7 +69,7 @@ The home screen widget shows today's miles, the last stop you reached and how fa
 
 ## Fellowships
 
-The Fellowship tab lets friends walk together. One person starts a fellowship and sends its code, and the others join with it. Everyone sees each member's place on the road, and how many miles ahead or behind they are, on the Fellowship and Journey tabs. Friends are purple on the map, and first in the list below it. There are no accounts to make.
+The Fellowship tab lets friends walk together. One person starts a fellowship and sends its code, and the others join with it. Everyone sees each member's place on the road, and how many miles ahead or behind they are, on the Fellowship and Journey tabs. That goes by how far each of you has walked, so a road that starts at Bree or Rivendell gives no head start. Friends are purple on the map, and first in the list below it. There are no accounts to make.
 
 - **What is shared:** the name you choose, your route, how far you have walked and how many days you have been walking. Step counts and dates stay on the phone. Leaving deletes what you shared.
 - **When it updates:** each time a member opens the app. It doesn't update in the background.

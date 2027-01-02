@@ -5,10 +5,13 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.Period
 import java.time.ZoneId
 
 /** Reads step totals from Health Connect, which merges the phone's own count with any watch or fitness app. */
@@ -39,6 +42,27 @@ class StepSource(private val context: Context) {
             ),
         )
         return response[StepsRecord.COUNT_TOTAL] ?: 0
+    }
+
+    /** Steps on each day from [start] until [now], including days without any. The first day counts only from [start]. */
+    suspend fun stepsByDay(start: Instant, now: Instant): List<DaySteps> {
+        val zone = ZoneId.systemDefault()
+        val first = start.atZone(zone).toLocalDate()
+        val end = LocalDateTime.ofInstant(now, zone)
+        // Whole days are read together, and from midnight, so the first day is read on its own.
+        val second = first.plusDays(1)
+        val counts = mutableMapOf(first to stepsSince(start, minOf(now, second.atStartOfDay(zone).toInstant())))
+        if (second.atStartOfDay() < end) {
+            client.aggregateGroupByPeriod(
+                AggregateGroupByPeriodRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(second.atStartOfDay(), end),
+                    timeRangeSlicer = Period.ofDays(1),
+                ),
+            ).forEach { counts[it.startTime.toLocalDate()] = it.result[StepsRecord.COUNT_TOTAL] ?: 0 }
+        }
+        return generateSequence(first) { it.plusDays(1) }.takeWhile { it <= end.toLocalDate() }
+            .map { DaySteps(it, counts[it] ?: 0) }.toList()
     }
 
     /** A reading for a journey that counts from [from]. */
